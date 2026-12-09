@@ -9,8 +9,10 @@
 6. Двустороннюю синхронизацию с JSON-файлами для обратной совместимости.
 """
 
+import os
 import sys
 import json
+import atexit
 import sqlite3
 import logging
 import threading
@@ -24,6 +26,7 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from config import (
+    DB_PATH,
     DATABASE_FILE,
     USER_DATA_FILE,
     USER_BACKUP_FILE,
@@ -46,14 +49,16 @@ class Database:
 
     def __init__(
         self,
-        db_path=DATABASE_FILE,
+        db_path=DB_PATH,
         user_data_file=USER_DATA_FILE,
         user_backup_file=USER_BACKUP_FILE,
         chat_data_file=CHAT_DATA_FILE,
         admins_file=ADMINS_FILE,
         enable_json_sync: bool = True
     ):
-        self.db_path = str(db_path)
+        db_path_obj = Path(db_path)
+        db_path_obj.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path = str(db_path_obj)
         self.user_data_file = Path(user_data_file)
         self.user_backup_file = Path(user_backup_file)
         self.chat_data_file = Path(chat_data_file)
@@ -66,10 +71,9 @@ class Database:
 
     @contextmanager
     def get_connection(self):
-        """Создает и настраивает подключение к SQLite с поддержкой WAL и автоматическим закрытием дескрипторов"""
+        """Создает и настраивает подключение к SQLite с автоматическим закрытием дескрипторов"""
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("PRAGMA foreign_keys=ON;")
         try:
@@ -78,12 +82,22 @@ class Database:
         finally:
             conn.close()
 
+    def checkpoint(self):
+        """Сбрасывает WAL-журнал в основной файл БД, чтобы все записи гарантированно сохранились на диске."""
+        with self._lock:
+            try:
+                with self.get_connection() as conn:
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            except Exception as e:
+                logger.warning(f"Не удалось выполнить wal_checkpoint для {self.db_path}: {e}")
+
     # ================= Инициализация схемы БД =================
 
     def _init_db(self):
         """Создает таблицы и индексы в SQLite, если они не существуют"""
         with self._lock:
             with self.get_connection() as conn:
+                conn.execute("PRAGMA journal_mode=WAL;")
                 # 1. Таблица аккаунтов пользователей (самостоятельные аккаунты)
                 conn.execute("""
                     CREATE TABLE IF NOT EXISTS accounts (
@@ -163,10 +177,10 @@ class Database:
                     );
                 """)
 
-                # Очистка фиктивных аккаунтов и исправление старого ошибочного target_count
+                # Очистка фиктивных аккаунтов и исправление старого ошибочного target_count=97
                 conn.execute("DELETE FROM accounts WHERE user_id LIKE 'saved_user_%';")
                 conn.execute("DELETE FROM user_events WHERE user_id LIKE 'saved_user_%';")
-                conn.execute("UPDATE bot_meta SET value = '0' WHERE key = 'target_count';")
+                conn.execute("UPDATE bot_meta SET value = '0' WHERE key = 'target_count' AND value = '97';")
                 conn.execute("INSERT OR IGNORE INTO bot_meta (key, value) VALUES ('target_count', '0');")
                 conn.commit()
 
@@ -814,12 +828,23 @@ class Database:
             logger.info("База данных SQLite пуста. Начинаем автоматическую миграцию существующих JSON-данных...")
             now = _now_iso()
 
-            # 1. Миграция пользователей
-            if self.user_data_file.exists():
-                try:
-                    with open(self.user_data_file, "r", encoding="utf-8") as f:
-                        users_data = json.load(f)
+            # 1. Миграция пользователей (с fallback на резервный .bak файл)
+            users_data = None
+            source_json_name = self.user_data_file.name
+            for candidate_json in (self.user_data_file, self.user_backup_file):
+                if candidate_json.exists():
+                    try:
+                        with open(candidate_json, "r", encoding="utf-8") as f:
+                            loaded = json.load(f)
+                        if isinstance(loaded, dict):
+                            users_data = loaded
+                            source_json_name = candidate_json.name
+                            break
+                    except Exception as e:
+                        logger.warning(f"Не удалось прочитать {candidate_json} при миграции: {e}")
 
+            if users_data is not None:
+                try:
                     meta = users_data.get("_meta", {})
                     raw_target = meta.get("target_count", INITIAL_USER_COUNT)
                     # Сбрасываем ошибочное значение 97 на 0 для чистого отсчёта пользователей с нуля
@@ -828,10 +853,18 @@ class Database:
 
                     with self.get_connection() as conn:
                         for uid_str, u in users_data.items():
-                            if uid_str.startswith("_") or uid_str.startswith("saved_user_"):
+                            if uid_str.startswith("_") or uid_str.startswith("saved_user_") or not isinstance(u, dict):
                                 continue
 
-                            telegram_id = int(uid_str) if uid_str.isdigit() else None
+                            telegram_id = u.get("telegram_id")
+                            if telegram_id is None and uid_str.isdigit():
+                                telegram_id = int(uid_str)
+                            username = u.get("username")
+                            first_name = u.get("first_name")
+                            last_name = u.get("last_name")
+                            full_name = u.get("full_name")
+                            language_code = u.get("language_code")
+                            is_bot = 1 if u.get("is_bot", False) else 0
                             role = u.get("role") or ("teacher" if u.get("teacher_name") else "student")
                             class_name = u.get("class_name")
                             teacher_name = u.get("teacher_name")
@@ -845,12 +878,14 @@ class Database:
 
                             conn.execute("""
                                 INSERT OR REPLACE INTO accounts (
-                                    user_id, telegram_id, role, class_name, teacher_name,
+                                    user_id, telegram_id, username, first_name, last_name, full_name,
+                                    language_code, is_bot, role, class_name, teacher_name,
                                     subgroup_gender, subgroup_academic, notifications,
                                     is_active, inactive_reason, created_at, updated_at, last_seen
-                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             """, (
-                                uid_str, telegram_id, role, class_name, teacher_name,
+                                uid_str, telegram_id, username, first_name, last_name, full_name,
+                                language_code, is_bot, role, class_name, teacher_name,
                                 subgroup_gender, subgroup_academic, notifications,
                                 is_active, inactive_reason, created_at, now, last_seen
                             ))
@@ -867,7 +902,7 @@ class Database:
                             ) VALUES (?, ?, ?, ?, ?, ?)
                         """, (
                             "SYSTEM", "MIGRATION", total, active, now,
-                            f"Автоматическая миграция {total} аккаунтов из {self.user_data_file.name}"
+                            f"Автоматическая миграция {total} аккаунтов из {source_json_name}"
                         ))
                         conn.commit()
 
@@ -917,6 +952,17 @@ class Database:
                 except Exception as e:
                     logger.error(f"Ошибка миграции чатов из JSON: {e}")
 
+    @staticmethod
+    def _atomic_write_json(target_path: Path, payload: Any):
+        """Атомарно записывает JSON через временный файл, чтобы избежать повреждения при перезапуске."""
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = target_path.with_name(f".{target_path.name}.tmp")
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, target_path)
+
     def sync_to_json(self):
         """
         Сохраняет актуальное состояние пользователей обратно в user_preferences.json
@@ -927,11 +973,9 @@ class Database:
         try:
             data = self.get_accounts_dict()
             data["_meta"] = {"target_count": self.get_target_count()}
-            with open(self.user_data_file, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            self._atomic_write_json(self.user_data_file, data)
             try:
-                with open(self.user_backup_file, "w", encoding="utf-8") as bf:
-                    json.dump(data, bf, ensure_ascii=False, indent=2)
+                self._atomic_write_json(self.user_backup_file, data)
             except Exception:
                 pass
         except Exception as e:
@@ -943,8 +987,7 @@ class Database:
             return
         try:
             admins = self.get_admins()
-            with open(self.admins_file, "w", encoding="utf-8") as f:
-                json.dump({"admins": admins}, f, ensure_ascii=False, indent=2)
+            self._atomic_write_json(self.admins_file, {"admins": admins})
         except Exception as e:
             logger.error(f"Ошибка синхронизации {self.admins_file}: {e}")
 
@@ -954,11 +997,9 @@ class Database:
             return
         try:
             chats = self.get_all_chats()
-            with open(self.chat_data_file, "w", encoding="utf-8") as f:
-                json.dump(chats, f, ensure_ascii=False, indent=2)
+            self._atomic_write_json(self.chat_data_file, chats)
             try:
-                with open(self.chat_data_file.with_suffix(".json.bak"), "w", encoding="utf-8") as bf:
-                    json.dump(chats, bf, ensure_ascii=False, indent=2)
+                self._atomic_write_json(self.chat_data_file.with_suffix(".json.bak"), chats)
             except Exception:
                 pass
         except Exception as e:
@@ -967,3 +1008,4 @@ class Database:
 
 # Глобальный экземпляр базы данных
 db = Database()
+atexit.register(db.checkpoint)

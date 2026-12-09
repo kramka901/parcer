@@ -5,6 +5,9 @@
 
 import os
 import sys
+import json
+import shutil
+import subprocess
 import tempfile
 import threading
 from pathlib import Path
@@ -207,8 +210,78 @@ def run_tests():
         assert len(errors) == 0, f"Ошибки при параллельной работе с БД: {errors}"
         print("  • 4 параллельных потока по 4 операции: 0 ошибок ✅ OK")
 
-        # 11. Проверка основной рабочей базы проекта
-        print("\n[ТЕСТ 11] Проверка основной рабочей базы проекта (database.db):")
+        # 11. Тест сохранения данных между перезапусками (переоткрытие БД)
+        print("\n[ТЕСТ 11] Сохранение записей пользователей, чатов, админов и target_count после перезапуска:")
+        test_db.set_target_count(42)
+        test_db.add_admin(555666777)
+        test_db.checkpoint()
+        prev_total = test_db.get_total_users_count()
+        prev_active = test_db.get_active_users_count()
+        prev_events = len(test_db.get_user_events(limit=100))
+
+        restarted_db = Database(db_path=temp_db_path, enable_json_sync=False)
+        assert restarted_db.get_total_users_count() == prev_total, "Общее число пользователей должно сохраняться после перезапуска!"
+        assert restarted_db.get_active_users_count() == prev_active, "Число активных пользователей должно сохраняться после перезапуска!"
+        assert len(restarted_db.get_user_events(limit=100)) == prev_events, "История событий должна сохраняться после перезапуска!"
+        assert restarted_db.get_target_count() == 42, f"target_count сбросился после перезапуска: {restarted_db.get_target_count()}"
+        assert restarted_db.get_account(user1.id)["class_name"] == "11C", "Профиль пользователя должен сохраняться после перезапуска!"
+        assert restarted_db.get_chat("-100999888777")["class_name"] == "10A", "Настройки чата должны сохраняться после перезапуска!"
+        assert restarted_db.is_admin(555666777) is True, "Список админов должен сохраняться после перезапуска!"
+        print("  • Переоткрытие той же БД: все пользователи, события, чаты и метаданные сохранены ✅ OK")
+
+        # 12. Тест миграции с полным профилем и fallback на .bak + проверка DATA_DIR/DATABASE_FILE
+        print("\n[ТЕСТ 12] Полная миграция из JSON/.bak и уважение переменных DATA_DIR / DATABASE_FILE:")
+        mig_dir = Path(tempfile.mkdtemp())
+        try:
+            mig_db_path = mig_dir / "custom_sub" / "bot.db"
+            mig_json = mig_dir / "user_preferences.json"
+            mig_bak = mig_dir / "user_preferences.json.bak"
+            mig_bak.write_text(json.dumps({
+                "777888999": {
+                    "user_id": "777888999",
+                    "telegram_id": 777888999,
+                    "username": "saved_nick",
+                    "first_name": "Мария",
+                    "last_name": "Петрова",
+                    "full_name": "Мария Петрова",
+                    "language_code": "ru",
+                    "role": "student",
+                    "class_name": "9B",
+                    "is_active": True
+                }
+            }, ensure_ascii=False), encoding="utf-8")
+            # Основной JSON отсутствует -> должен сработать fallback на .bak
+            mig_db = Database(
+                db_path=mig_db_path,
+                user_data_file=mig_json,
+                user_backup_file=mig_bak,
+                chat_data_file=mig_dir / "chats.json",
+                admins_file=mig_dir / "admins.json",
+                enable_json_sync=True
+            )
+            migrated_acc = mig_db.get_account("777888999")
+            assert migrated_acc is not None, "Миграция из .bak не восстановила пользователя!"
+            assert migrated_acc["username"] == "saved_nick", "При миграции потерялся username!"
+            assert migrated_acc["full_name"] == "Мария Петрова", "При миграции потерялось full_name!"
+            assert migrated_acc["class_name"] == "9B", "При миграции потерялся класс!"
+
+            env = os.environ.copy()
+            env["DATA_DIR"] = str(mig_dir / "persisted_data")
+            env.pop("DATABASE_FILE", None)
+            out = subprocess.check_output(
+                [sys.executable, "-c", "from database import db; print(db.db_path)"],
+                cwd=str(BASE_DIR),
+                env=env,
+                text=True
+            ).strip()
+            expected_path = str((mig_dir / "persisted_data" / "database.db").resolve())
+            assert str(Path(out).resolve()) == expected_path, f"db.db_path проигнорировал DATA_DIR: {out} != {expected_path}"
+            print("  • Миграция .bak и путь через DATA_DIR/DATABASE_FILE: ✅ OK")
+        finally:
+            shutil.rmtree(mig_dir, ignore_errors=True)
+
+        # 13. Проверка основной рабочей базы проекта
+        print("\n[ТЕСТ 13] Проверка основной рабочей базы проекта (database.db):")
         main_total = db.get_total_users_count()
         main_active = db.get_active_users_count()
         main_events = len(db.get_user_events())

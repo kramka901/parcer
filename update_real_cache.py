@@ -135,8 +135,12 @@ def build_cache_from_raw():
 
             room_names = []
             for rid in card.get("classroomids", []):
+                if not rid:
+                    continue
                 r = classrooms_map.get(rid, {})
-                room_names.append(r.get("short") or r.get("name", rid))
+                r_val = str(r.get("short") or r.get("name") or "").strip()
+                if r_val and r_val not in room_names:
+                    room_names.append(r_val)
 
             # Извлечение подгрупп (Poisid, Tüdrukud, Rühm 1, Rühm 2 и т.д.)
             gnames = []

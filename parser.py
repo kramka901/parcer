@@ -142,6 +142,21 @@ class MJGParser:
     подгруппами (мальчики/девочки, группы 1/2), устойчивое дисковое кэширование и автономный режим.
     """
 
+    _FALLBACK_ROOM_ALIASES: Dict[str, str] = {
+        "arvutiklass": "001",
+        "robootika": "002",
+        "käsitöö": "005-1",
+        "kodundus": "005-2",
+        "tehnnoloogia": "007",
+        "tehnoloogia": "007",
+        "tantsusaal": "117",
+        "aatrium": "118",
+        "võimla": "122",
+        "füüsika": "304",
+        "labor": "305",
+        "keemia": "306",
+    }
+
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -186,6 +201,17 @@ class MJGParser:
             try:
                 with open(TIMETABLE_CACHE_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                    # Очищаем пустые строки кабинетов в карточках (напр. [''] из EduPage)
+                    for c_days in data.get("schedule", {}).values():
+                        if isinstance(c_days, dict):
+                            for day_lessons in c_days.values():
+                                if isinstance(day_lessons, dict):
+                                    for cards in day_lessons.values():
+                                        for card in cards:
+                                            card["classrooms"] = [
+                                                str(r).strip() for r in card.get("classrooms", [])
+                                                if str(r).strip()
+                                            ]
                     self._timetable_cache = data
                     self._classes_cache = data.get("classes", {})
                     self._teachers_cache = data.get("teachers", {})
@@ -526,6 +552,18 @@ class MJGParser:
                                 "short": t.get("surname", "")
                             }
 
+                    classrooms_dict = {}
+                    for rid, r in classrooms_map.items():
+                        r_short = str(r.get("short") or "").strip()
+                        r_name = str(r.get("name") or "").strip()
+                        key = r_short or r_name
+                        if key:
+                            classrooms_dict[key] = {
+                                "id": rid,
+                                "short": r_short or r_name,
+                                "name": r_name or r_short
+                            }
+
                     schedule_by_class: Dict[str, Dict[int, Dict[int, List[Dict[str, Any]]]]] = {}
 
                     for cid, c in classes_map.items():
@@ -552,8 +590,12 @@ class MJGParser:
 
                             room_names = []
                             for rid in card.get("classroomids", []):
+                                if not rid:
+                                    continue
                                 r = classrooms_map.get(rid, {})
-                                room_names.append(r.get("short") or r.get("name", rid))
+                                r_val = str(r.get("short") or r.get("name") or "").strip()
+                                if r_val and r_val not in room_names:
+                                    room_names.append(r_val)
 
                             # Извлечение подгрупп (Poisid, Tüdrukud, Rühm 1, Rühm 2 и т.д.)
                             gnames = []
@@ -598,6 +640,7 @@ class MJGParser:
                         "periods": periods_dict,
                         "classes": classes_dict,
                         "teachers": teachers_dict,
+                        "classrooms": classrooms_dict,
                         "schedule": schedule_by_class,
                         "meta": meta
                     }
@@ -780,6 +823,68 @@ class MJGParser:
                 res[t_name] = t_rooms
         return res
 
+    def _get_room_aliases(self) -> Tuple[Dict[str, str], Dict[str, str]]:
+        """Возвращает словари сопоставления (название_в_нижнем_регистре -> номер) и (номер -> название)"""
+        name_to_short: Dict[str, str] = dict(self._FALLBACK_ROOM_ALIASES)
+        short_to_name: Dict[str, str] = {}
+        for name_low, short in self._FALLBACK_ROOM_ALIASES.items():
+            short_to_name.setdefault(short, name_low.capitalize())
+
+        tt = self.get_regular_timetable()
+        for r_info in tt.get("classrooms", {}).values():
+            r_short = str(r_info.get("short") or "").strip()
+            r_name = str(r_info.get("name") or "").strip()
+            if r_short and r_name and r_short.lower() != r_name.lower():
+                name_to_short[r_name.lower()] = r_short
+                short_to_name[r_short] = r_name
+        return name_to_short, short_to_name
+
+    def _format_room_label(self, room_str: str) -> str:
+        """Если передано название кабинета (напр. Arvutiklass), добавляет его номер (напр. Arvutiklass (001))"""
+        clean = str(room_str or "").strip()
+        if not clean:
+            return ""
+        name_to_short, _ = self._get_room_aliases()
+        mapped_short = name_to_short.get(clean.lower())
+        if mapped_short and mapped_short.lower() != clean.lower() and mapped_short not in clean:
+            return f"{clean} ({mapped_short})"
+        return clean
+
+    def _get_card_rooms(
+        self,
+        card: Dict[str, Any],
+        class_name: Optional[str] = None,
+        allow_teacher_fallback: bool = True
+    ) -> List[str]:
+        """Возвращает очищенный список кабинетов карточки, при необходимости подставляя однозначный кабинет учителя"""
+        rooms = [str(r).strip() for r in card.get("classrooms", []) if str(r).strip()]
+        if rooms or not allow_teacher_fallback:
+            return rooms
+
+        subj_low = str(card.get("subject", "")).lower()
+        if any(skip in subj_low for skip in ("ujula", "välistingimustes")):
+            return []
+
+        for t_name in card.get("teachers", []):
+            t_info = self.get_teacher_classrooms(t_name)
+            # 1. Если у учителя для этого класса всегда один и тот же кабинет
+            if class_name:
+                cls_rooms = [
+                    r for r, cls_list in t_info.get("classes_by_room", {}).items()
+                    if class_name in cls_list
+                ]
+                if len(cls_rooms) == 1:
+                    return [cls_rooms[0]]
+
+            # 2. Если у учителя есть явный основной кабинет (>= 70% уроков)
+            prim = t_info.get("primary_room")
+            counts = t_info.get("room_counts", {})
+            total_r = sum(counts.values())
+            if prim and total_r > 0 and (counts.get(prim, 0) / total_r) >= 0.7:
+                return [prim]
+
+        return []
+
     def get_all_classrooms(self) -> List[str]:
         """Возвращает отсортированный список всех кабинетов школы из расписания"""
         tt = self.get_regular_timetable()
@@ -793,6 +898,10 @@ class MJGParser:
                             r_str = str(r).strip()
                             if r_str:
                                 rooms.add(r_str)
+        for r_info in tt.get("classrooms", {}).values():
+            r_short = str(r_info.get("short") or "").strip()
+            if r_short:
+                rooms.add(r_short)
         return sorted(list(rooms))
 
     def get_classroom_schedule(self, room_query: str, day_index: Optional[int] = None) -> Dict[str, Any]:
@@ -802,12 +911,25 @@ class MJGParser:
         """
         norm_room = str(room_query).strip()
         all_rooms = self.get_all_classrooms()
-        # Поиск точного или частичного совпадения кабинета
+        name_to_short, short_to_name = self._get_room_aliases()
+
+        # Поиск точного, алиасного (напр. Võimla -> 122) или частичного совпадения кабинета
         matched_room = None
-        for r in all_rooms:
-            if r.lower() == norm_room.lower():
-                matched_room = r
-                break
+        if norm_room.lower() in name_to_short:
+            alias_short = name_to_short[norm_room.lower()]
+            if alias_short in all_rooms:
+                matched_room = alias_short
+
+        if not matched_room:
+            for r in all_rooms:
+                if r.lower() == norm_room.lower():
+                    matched_room = r
+                    break
+        if not matched_room:
+            for alias_name, alias_short in name_to_short.items():
+                if norm_room.lower() in alias_name and alias_short in all_rooms:
+                    matched_room = alias_short
+                    break
         if not matched_room:
             for r in all_rooms:
                 if norm_room.lower() in r.lower():
@@ -837,7 +959,7 @@ class MJGParser:
                         except ValueError:
                             continue
                         for card in cards:
-                            card_rooms = [str(r).lower() for r in card.get("classrooms", [])]
+                            card_rooms = [str(r).strip().lower() for r in card.get("classrooms", []) if str(r).strip()]
                             if matched_room.lower() in card_rooms:
                                 lesson_copy = dict(card)
                                 lesson_copy["class_name"] = c_name
@@ -852,8 +974,14 @@ class MJGParser:
         else:
             day_res = room_schedule
 
+        display_room = matched_room
+        alias_title = short_to_name.get(matched_room)
+        if alias_title and alias_title.lower() != matched_room.lower():
+            display_room = f"{matched_room} ({alias_title})"
+
         return {
-            "room_name": matched_room,
+            "room_name": display_room,
+            "room_code": matched_room,
             "schedule": day_res,
             "top_teachers": [t[0] for t in top_teachers[:3]],
             "total_lessons": sum(len(cards) for d in room_schedule.values() for cards in d.values())
@@ -1014,10 +1142,20 @@ class MJGParser:
         current_subst = subst_by_p.get(cur_p) if cur_p else None
 
         next_lesson = None
+        next_subst = None
         next_lesson_period = None
-        for p in sorted(day_sched.keys()):
+        all_future_periods = sorted(set(day_sched.keys()) | set(subst_by_p.keys()))
+        for p in all_future_periods:
             if (cur_p and p > cur_p) or (not cur_p and status == "before_school"):
-                next_lesson = day_sched[p][0] if day_sched[p] else None
+                cand_subst = subst_by_p.get(p)
+                cand_lesson = day_sched[p][0] if day_sched.get(p) else None
+                # Если урок отменён без замены — пропускаем к следующему
+                if cand_subst and cand_subst.get("teacher_role") == "cancelled" and not cand_lesson:
+                    continue
+                if cand_subst and cand_subst.get("teacher_role") == "cancelled":
+                    continue
+                next_subst = cand_subst
+                next_lesson = cand_lesson
                 next_lesson_period = p
                 break
 
@@ -1030,7 +1168,8 @@ class MJGParser:
             "current_lesson": current_lesson,
             "current_subst": current_subst,
             "next_period": next_lesson_period,
-            "next_lesson": next_lesson
+            "next_lesson": next_lesson,
+            "next_subst": next_subst
         }
 
     # ================= Замены (Substitutions) =================
@@ -1198,6 +1337,200 @@ class MJGParser:
 
     # ================= Замены для конкретного учителя =================
 
+    @staticmethod
+    def _extract_room_from_subst_info(info: str) -> Optional[str]:
+        """Извлекает новый кабинет из строки замены EduPage (Vaheta ruumi: (old) ➔ new)"""
+        if not info:
+            return None
+        r_match = re.search(
+            r'Vaheta ruumi:\s*(?:\([^)]+\)\s*➔\s*)?([^,;]+)',
+            info,
+            re.IGNORECASE
+        )
+        if r_match:
+            val = r_match.group(1).strip().rstrip(".")
+            if val:
+                return val
+        return None
+
+    @staticmethod
+    def _parse_subst_info(info: str) -> Dict[str, Any]:
+        """Разбирает строку замены EduPage на группу, предмет, учителей и перенос урока"""
+        res: Dict[str, Any] = {
+            "group": "",
+            "subject_part": "",
+            "absent_teacher": "",
+            "sub_teacher": "",
+            "assigned_teacher": "",
+            "cancelled_teacher": "",
+            "moved_from_period": None,
+        }
+        if not info:
+            return res
+
+        rest = info.strip()
+        prefix_match = re.match(r'^([^:-]{2,30}):\s*(.+)$', rest)
+        if prefix_match:
+            cand_prefix = prefix_match.group(1).strip()
+            if cand_prefix.lower() not in (
+                "asendused", "õpetaja", "учитель", "vaheta ruumi",
+                "moved from period", "moved to period"
+            ):
+                res["group"] = cand_prefix
+                rest = prefix_match.group(2).strip()
+
+        # Выделяем предметную часть (до ' - ')
+        if " - " in rest:
+            res["subject_part"] = rest.split(" - ", 1)[0].strip()
+
+        asend_match = re.search(
+            r'Asendused:\s*\(([^)]+)\)\s*➔\s*([^,]+)',
+            info,
+            re.IGNORECASE
+        )
+        if not asend_match:
+            asend_match = re.search(
+                r'Asendused:\s*([^➔,]+?)\s*➔\s*([^,]+)',
+                info,
+                re.IGNORECASE
+            )
+        if asend_match:
+            res["absent_teacher"] = asend_match.group(1).strip()
+            res["sub_teacher"] = asend_match.group(2).strip()
+
+        assigned_match = re.search(r'(?:Õpetaja|Учитель):\s*([^,]+)', info, re.IGNORECASE)
+        if assigned_match:
+            res["assigned_teacher"] = assigned_match.group(1).strip()
+
+        cancelled_match = re.search(
+            r'-\s*([^,-]+?),\s*(?:Tühistatud|Moved to period)',
+            info,
+            re.IGNORECASE
+        )
+        if cancelled_match:
+            res["cancelled_teacher"] = cancelled_match.group(1).strip()
+
+        moved_from_match = re.search(r'Moved from period:\s*(\d+)', info, re.IGNORECASE)
+        if moved_from_match:
+            res["moved_from_period"] = int(moved_from_match.group(1))
+
+        return res
+
+    @staticmethod
+    def _should_show_subst_for_filter(info: str, subgroup_filter: Optional[Dict[str, str]]) -> bool:
+        """Проверяет, подходит ли строка замены под выбранный фильтр подгрупп ученика"""
+        if not subgroup_filter:
+            return True
+        parsed = MJGParser._parse_subst_info(info)
+        grp = parsed.get("group", "")
+        if not grp:
+            return True
+        return should_show_card({"group": grp}, subgroup_filter)
+
+    def resolve_substitution_room(
+        self,
+        date_str: str,
+        class_name: str,
+        item: Dict[str, Any]
+    ) -> Optional[str]:
+        """
+        Определяет номер кабинета для замены:
+        1) из 'Vaheta ruumi: ...' (если кабинет изменён)
+        2) из базового расписания класса на этот день/урок (или Moved from period)
+        3) из основного кабинета заменяющего / назначенного преподавателя
+        """
+        if not item or item.get("type") == "absent":
+            return None
+
+        info = item.get("info", "") or ""
+        explicit_room = self._extract_room_from_subst_info(info)
+        if explicit_room:
+            return self._format_room_label(explicit_room)
+
+        parsed = self._parse_subst_info(info)
+        norm_class = self.normalize_class_name(class_name)
+
+        # Определяем день недели
+        weekday: Optional[int] = None
+        if date_str:
+            try:
+                weekday = datetime.strptime(date_str, "%Y-%m-%d").weekday()
+            except ValueError:
+                weekday = None
+
+        # 2. Ищем исходный урок в базовом расписании класса
+        if weekday is not None and 0 <= weekday < 5 and norm_class and norm_class != "Все":
+            class_sched = self.get_class_schedule(norm_class, day_index=weekday)
+            day_sched = class_sched.get(weekday, {}) if class_sched else {}
+
+            target_periods: List[int] = []
+            if parsed.get("moved_from_period") is not None:
+                target_periods.append(parsed["moved_from_period"])
+            for p in parse_period_numbers(item.get("period", "")):
+                if p not in target_periods:
+                    target_periods.append(p)
+
+            candidates: List[Tuple[int, Dict[str, Any]]] = []
+            grp_low = parsed.get("group", "").lower()
+            subj_low = parsed.get("subject_part", "").lower()
+            orig_teacher = (
+                parsed.get("absent_teacher")
+                or parsed.get("cancelled_teacher")
+                or parsed.get("assigned_teacher")
+            ).lower()
+
+            for p in target_periods:
+                for card in day_sched.get(p, []):
+                    score = 0
+                    c_grp = str(card.get("group", "")).lower()
+                    if grp_low and c_grp:
+                        if grp_low in c_grp or c_grp in grp_low:
+                            score += 10
+                        else:
+                            score -= 10
+                    elif grp_low and not c_grp:
+                        score -= 2
+
+                    if orig_teacher:
+                        c_teachers = [t.lower() for t in card.get("teachers", [])]
+                        if any(orig_teacher in ct or ct in orig_teacher for ct in c_teachers):
+                            score += 8
+
+                    c_subj = str(card.get("subject", "")).lower()
+                    if subj_low and c_subj and c_subj in subj_low:
+                        score += 5
+
+                    # Небольшой приоритет, если это именно исходный период при Moved from period
+                    if parsed.get("moved_from_period") is not None and p == parsed["moved_from_period"]:
+                        score += 2
+
+                    candidates.append((score, card))
+
+            if candidates:
+                candidates.sort(key=lambda x: x[0], reverse=True)
+                best_score, best_card = candidates[0]
+                if best_score >= 0:
+                    rooms = self._get_card_rooms(best_card, norm_class)
+                    if rooms:
+                        return ", ".join(self._format_room_label(r) for r in rooms)
+
+        # 3. Запасной вариант: основной кабинет активного (или заменяемого) преподавателя
+        for t_cand in (
+            parsed.get("sub_teacher"),
+            parsed.get("assigned_teacher"),
+            parsed.get("absent_teacher"),
+            parsed.get("cancelled_teacher"),
+        ):
+            if not t_cand:
+                continue
+            norm_t = self.normalize_teacher_name(t_cand) or t_cand
+            t_info = self.get_teacher_classrooms(norm_t)
+            prim = t_info.get("primary_room")
+            if prim:
+                return self._format_room_label(prim)
+
+        return None
+
     def get_teacher_substitutions(
         self,
         teacher_name: str,
@@ -1209,6 +1542,7 @@ class MJGParser:
         """
         norm_t = self.normalize_teacher_name(teacher_name) or teacher_name
         subst_res = self.get_substitutions(date_str=date_str)
+        effective_date = subst_res.get("date", date_str)
         all_classes_subst = subst_res.get("classes", {})
 
         teacher_items = []
@@ -1223,28 +1557,38 @@ class MJGParser:
                 info_lower = info.lower()
 
                 if any(term in info_lower for term in search_terms):
+                    parsed = self._parse_subst_info(info)
                     role = "other"
-                    if "➔" in info:
-                        left, right = info.split("➔", 1)
-                        if any(term in left.lower() for term in search_terms):
-                            role = "absent"  # Преподаватель отсутствует / заменяется
-                        elif any(term in right.lower() for term in search_terms):
-                            role = "substituting"  # Преподаватель ведет замену
-                    elif "tühistatud" in info_lower or "отмен" in info_lower:
-                        role = "cancelled"
-                    elif "õpetaja:" in info_lower or "учитель:" in info_lower:
+                    if parsed["sub_teacher"] and any(t in parsed["sub_teacher"].lower() for t in search_terms):
+                        role = "substituting"
+                    elif parsed["absent_teacher"] and any(t in parsed["absent_teacher"].lower() for t in search_terms):
+                        role = "absent"
+                    elif parsed["assigned_teacher"] and any(t in parsed["assigned_teacher"].lower() for t in search_terms):
                         role = "assigned"
+                    elif "tühistatud" in info_lower or "отмен" in info_lower or "moved to period" in info_lower:
+                        role = "cancelled"
+                    elif "➔" in info:
+                        info_no_room = re.sub(r',?\s*Vaheta ruumi:.*$', '', info, flags=re.IGNORECASE)
+                        if "➔" in info_no_room:
+                            left, right = info_no_room.split("➔", 1)
+                            if any(term in left.lower() for term in search_terms):
+                                role = "absent"
+                            elif any(term in right.lower() for term in search_terms):
+                                role = "substituting"
+
+                    room = self.resolve_substitution_room(effective_date, c_name, it)
 
                     teacher_items.append({
                         "class_name": c_name,
                         "period": it.get("period", ""),
                         "info": info,
                         "type": it.get("type", "change"),
-                        "teacher_role": role
+                        "teacher_role": role,
+                        "room": room
                     })
 
         return {
-            "date": subst_res.get("date", date_str),
+            "date": effective_date,
             "teacher_name": norm_t,
             "substitutions": teacher_items
         }
@@ -1425,7 +1769,8 @@ class MJGParser:
                     for card in visible_cards:
                         time_part = f"_{card['time']}_ " if card.get("time") else ""
                         teachers = f" ({', '.join(card['teachers'])})" if card.get("teachers") else ""
-                        rooms = f" [каб. {', '.join(card['classrooms'])}]" if card.get("classrooms") else ""
+                        card_rooms = self._get_card_rooms(card, norm_class)
+                        rooms = f" [каб. {', '.join(card_rooms)}]" if card_rooms else ""
                         grp_label = f" {format_group_label(card['group'])}" if card.get("group") else ""
 
                         lines.append(f"  *{p_num}.* {time_part}*{card['subject']}*{grp_label}{teachers}{rooms}")
@@ -1457,7 +1802,9 @@ class MJGParser:
                 for s in substs:
                     icon = "❌" if s["type"] == "remove" else "⚠️" if s["type"] == "absent" else "🔄"
                     p_txt = f"{s['period']} урок: " if s['period'] else ""
-                    lines.append(f"  {icon} *{p_txt}*{s['info']}")
+                    room = self.resolve_substitution_room(date_str, norm_c, s)
+                    room_badge = f" [🚪 каб. {room}]" if room else ""
+                    lines.append(f"  {icon} *{p_txt}*{s['info']}{room_badge}")
         else:
             all_classes = res.get("classes", {})
             if not all_classes:
@@ -1469,7 +1816,9 @@ class MJGParser:
                     for s in items:
                         icon = "❌" if s["type"] == "remove" else "⚠️" if s["type"] == "absent" else "🔄"
                         p_txt = f"{s['period']} урок: " if s['period'] else ""
-                        lines.append(f"  {icon} {p_txt}{s['info']}")
+                        room = self.resolve_substitution_room(date_str, c_name, s)
+                        room_badge = f" [🚪 каб. {room}]" if room else ""
+                        lines.append(f"  {icon} {p_txt}{s['info']}{room_badge}")
                     lines.append("")
 
         return "\n".join(lines).strip()
@@ -1514,22 +1863,38 @@ class MJGParser:
                 substs = l.get("substitutions", [])
                 reg_cards = l.get("regular", [])
 
-                if substs:
-                    for s in substs:
-                        icon = "❌" if s["type"] == "remove" else "⚠️" if s["type"] == "absent" else "🔄"
-                        lines.append(f"*{p_num}.* {time_str}{icon} *ЗАМЕНА:* {s['info']}")
-                else:
-                    visible_cards = [c for c in reg_cards if should_show_card(c, subgroup_filter)]
-                    if visible_cards:
-                        for card in visible_cards:
+                visible_substs = [
+                    s for s in substs
+                    if self._should_show_subst_for_filter(s.get("info", ""), subgroup_filter)
+                ]
+                visible_cards = [c for c in reg_cards if should_show_card(c, subgroup_filter)]
+
+                # Определяем, затронул ли список замен весь урок или только конкретные подгруппы
+                subst_groups = [self._parse_subst_info(s.get("info", "")).get("group", "").lower() for s in substs]
+                whole_class_subst = bool(substs) and any(not g for g in subst_groups)
+
+                for s in visible_substs:
+                    icon = "❌" if s["type"] == "remove" else "⚠️" if s["type"] == "absent" else "🔄"
+                    room = self.resolve_substitution_room(data["date"], norm_class, s)
+                    room_badge = f" [🚪 каб. {room}]" if room else ""
+                    lines.append(f"*{p_num}.* {time_str}{icon} *ЗАМЕНА:* {s['info']}{room_badge}")
+
+                if not whole_class_subst:
+                    unaffected_cards = []
+                    for card in visible_cards:
+                        c_grp = str(card.get("group", "")).lower()
+                        if substs and c_grp and any(sg in c_grp or c_grp in sg for sg in subst_groups if sg):
+                            continue
+                        unaffected_cards.append(card)
+
+                    if unaffected_cards:
+                        for card in unaffected_cards:
                             teachers = f" ({', '.join(card['teachers'])})" if card.get("teachers") else ""
-                            rooms = f" [каб. {', '.join(card['classrooms'])}]" if card.get("classrooms") else ""
+                            card_rooms = self._get_card_rooms(card, norm_class)
+                            rooms = f" [каб. {', '.join(card_rooms)}]" if card_rooms else ""
                             grp_label = f" {format_group_label(card['group'])}" if card.get("group") else ""
                             lines.append(f"*{p_num}.* {time_str}*{card['subject']}*{grp_label}{teachers}{rooms}")
-                    elif reg_cards:
-                        # Урок есть, но в другой подгруппе пользователя
-                        continue
-                    else:
+                    elif not visible_substs and not reg_cards:
                         lines.append(f"*{p_num}.* {time_str}_Окно (нет урока)_")
 
         if data.get("has_substitutions"):
@@ -1573,7 +1938,8 @@ class MJGParser:
                     for card in cards:
                         time_part = f"_{card['time']}_ " if card.get("time") else ""
                         c_name = f"Класс *{card.get('class_name', '')}*"
-                        rooms = f" [🚪 каб. {', '.join(card['classrooms'])}]" if card.get("classrooms") else (f" [🚪 каб. {prim_r}]" if prim_r else " [каб. не указан]")
+                        card_rooms = self._get_card_rooms(card, card.get("class_name"))
+                        rooms = f" [🚪 каб. {', '.join(card_rooms)}]" if card_rooms else (f" [🚪 каб. {prim_r}]" if prim_r else " [каб. не указан]")
                         grp_label = f" ({format_group_label(card['group'])})" if card.get("group") else ""
                         lines.append(f"  *{p_num}.* {time_part}{c_name}{grp_label} — *{card['subject']}*{rooms}")
             lines.append("")
@@ -1588,8 +1954,6 @@ class MJGParser:
         norm_t = self.normalize_teacher_name(teacher_name) or teacher_name
         data = self.get_teacher_substitutions(norm_t, date_str=date_str)
         items = data.get("substitutions", [])
-        rooms_info = self.get_teacher_classrooms(norm_t)
-        prim_r = rooms_info.get("primary_room")
 
         lines = [
             "🔄 *Замены уроков для преподавателя:*",
@@ -1605,6 +1969,8 @@ class MJGParser:
                 role = it.get("teacher_role", "")
                 if role == "substituting":
                     role_badge = "🟢 *ВЫ ВЕДЕТЕ ЗАМЕНУ:*"
+                elif role == "assigned":
+                    role_badge = "🟢 *ВАШ УРОК (ИЗМЕНЕНИЕ):*"
                 elif role == "absent":
                     role_badge = "🔴 *ВАС ЗАМЕНЯЮТ:*"
                 elif role == "cancelled":
@@ -1615,13 +1981,8 @@ class MJGParser:
                 p_str = f"{it['period']} урок" if it.get("period") else "Весь день"
                 s_info = it.get("info", "")
 
-                # Проверяем, есть ли указание кабинета в замене
-                room_badge = ""
-                r_match = re.search(r'Vaheta ruumi:\s*(?:\([^)]+\)\s*➔\s*)?([^\s,]+)', s_info, re.IGNORECASE)
-                if r_match:
-                    room_badge = f" [🚪 каб. {r_match.group(1)}]"
-                elif prim_r and role == "substituting":
-                    room_badge = f" [🚪 каб. {prim_r}]"
+                room = it.get("room") or self.resolve_substitution_room(date_str, it["class_name"], it)
+                room_badge = f" [🚪 каб. {room}]" if room else ""
 
                 lines.append(f"🏫 Класс *{it['class_name']}* ({p_str}){room_badge}")
                 lines.append(f"  {role_badge} {s_info}\n")
@@ -1675,19 +2036,21 @@ class MJGParser:
                 if substs:
                     for s in substs:
                         role = s.get("teacher_role")
-                        prefix = "🟢 Заменяете" if role == "substituting" else "🔴 Вас заменяют" if role == "absent" else "❌ Отмена"
+                        prefix = (
+                            "🟢 Заменяете" if role == "substituting"
+                            else "🟢 Изменение" if role == "assigned"
+                            else "🔴 Вас заменяют" if role == "absent"
+                            else "❌ Отмена" if role == "cancelled"
+                            else "🔄 Изменение"
+                        )
                         s_info = s.get("info", "")
-                        r_match = re.search(r'Vaheta ruumi:\s*(?:\([^)]+\)\s*➔\s*)?([^\s,]+)', s_info, re.IGNORECASE)
-                        room_badge = ""
-                        if r_match:
-                            room_badge = f" [🚪 каб. {r_match.group(1)}]"
-                        elif prim_r and role == "substituting":
-                            room_badge = f" [🚪 каб. {prim_r}]"
+                        room = s.get("room") or self.resolve_substitution_room(data["date"], s["class_name"], s)
+                        room_badge = f" [🚪 каб. {room}]" if room else ""
                         lines.append(f"*{p_num}.* {time_str}*[{prefix}]* Класс *{s['class_name']}*: {s_info}{room_badge}")
                 elif reg_cards:
                     for card in reg_cards:
                         c_name = f"Класс *{card.get('class_name', '')}*"
-                        card_rooms = card.get("classrooms", [])
+                        card_rooms = self._get_card_rooms(card, card.get("class_name"))
                         rooms = f" [🚪 каб. {', '.join(card_rooms)}]" if card_rooms else (f" [🚪 каб. {prim_r}]" if prim_r else " [каб. не указан]")
                         grp_label = f" ({format_group_label(card['group'])})" if card.get("group") else ""
                         lines.append(f"*{p_num}.* {time_str}{c_name}{grp_label} — *{card['subject']}*{rooms}")
@@ -1806,16 +2169,27 @@ class MJGParser:
         cur_s = info.get("current_subst")
         next_p = info.get("next_period")
         next_l = info.get("next_lesson")
+        next_s = info.get("next_subst")
+        today_str = date.today().strftime("%Y-%m-%d")
 
         if cur_s:
             role = cur_s.get("teacher_role")
-            action = "ведет замену" if role == "substituting" else "заменяется" if role == "absent" else "изменение"
+            action = (
+                "ведет замену" if role == "substituting"
+                else "урок с изменением" if role == "assigned"
+                else "заменяется" if role == "absent"
+                else "изменение"
+            )
+            s_room = cur_s.get("room") or self.resolve_substitution_room(today_str, cur_s["class_name"], cur_s)
             lines.append(f"⚡️ *Сейчас идет {cur_p}-й урок:*")
             lines.append(f"🔄 Преподаватель *{action}* в классе *{cur_s['class_name']}*")
+            if s_room:
+                lines.append(f"🚪 Кабинет: *{s_room}*")
             lines.append(f"📝 {cur_s['info']}\n")
         elif cur_l:
             c_name = cur_l.get("class_name", "")
-            rooms = ", ".join(cur_l.get("classrooms", [])) or "не указан"
+            c_rooms = self._get_card_rooms(cur_l, c_name)
+            rooms = ", ".join(c_rooms) if c_rooms else "не указан"
             subj = cur_l.get("subject", "")
             t_str = f" ({cur_l['time']})" if cur_l.get("time") else ""
             lines.append(f"🟢 *ИДЕТ УРОК:* *{cur_p}-й урок*{t_str}")
@@ -1831,9 +2205,16 @@ class MJGParser:
         elif status == "after_school":
             lines.append("🌙 *Уроки на сегодня окончены.*\n")
 
-        if next_l:
+        if next_s:
+            ns_room = next_s.get("room") or self.resolve_substitution_room(today_str, next_s["class_name"], next_s)
+            r_str = f" | 🚪 Кабинет: *{ns_room}*" if ns_room else ""
+            lines.append(f"🔜 *Следующий урок (замена):* *{next_p}-й урок*")
+            lines.append(f"🏫 Класс: *{next_s['class_name']}*{r_str}")
+            lines.append(f"📝 {next_s['info']}")
+        elif next_l:
             c_next = next_l.get("class_name", "")
-            r_next = ", ".join(next_l.get("classrooms", [])) or "не указан"
+            next_rooms = self._get_card_rooms(next_l, c_next)
+            r_next = ", ".join(next_rooms) if next_rooms else "не указан"
             subj_next = next_l.get("subject", "")
             t_next = f" ({next_l['time']})" if next_l.get("time") else ""
             lines.append(f"🔜 *Следующий урок:* *{next_p}-й урок*{t_next}")
@@ -1961,12 +2342,17 @@ class MJGParser:
                     if t not in res["teachers"]:
                         res["teachers"].append(t)
 
-        # 3. Поиск по кабинетам
+        # 3. Поиск по кабинетам (номер или название)
         clean_room = re.sub(r'^(каб\.?|кабинет|room)\s*', '', q_lower, flags=re.IGNORECASE).strip()
         all_rooms = self.get_all_classrooms()
         for r in all_rooms:
             if clean_room == r.lower() or (len(clean_room) >= 2 and clean_room in r.lower()):
                 res["classrooms"].append(r)
+        if len(clean_room) >= 2:
+            name_to_short, _ = self._get_room_aliases()
+            for alias_name, alias_short in name_to_short.items():
+                if clean_room in alias_name and alias_short in all_rooms and alias_short not in res["classrooms"]:
+                    res["classrooms"].append(alias_short)
 
         # 4. Поиск по предметам
         tt = self.get_regular_timetable()

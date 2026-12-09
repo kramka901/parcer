@@ -1,6 +1,7 @@
 import os
 import sys
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -186,17 +187,88 @@ REGULAR_TT_RPC_URL = f"{EDUPAGE_BASE_URL}/timetable/server/regulartt.js?__func=r
 TIMETABLE_CACHE_TTL = 3600  # 1 час для базового расписания
 SUBSTITUTION_CACHE_TTL = 300  # 5 минут для замен
 
-# Файлы сохранения данных и кэша
-DATABASE_FILE = BASE_DIR / "database.db"
-DB_PATH = Path(os.getenv("DATABASE_FILE", str(DATABASE_FILE)))
-USER_DATA_FILE = BASE_DIR / "user_preferences.json"
-USER_BACKUP_FILE = BASE_DIR / "user_preferences.json.bak"
-CHAT_DATA_FILE = BASE_DIR / "chats_preferences.json"
-SEEN_SUBSTITUTIONS_FILE = BASE_DIR / "seen_substitutions.json"
+def _resolve_data_dir() -> Path:
+    """
+    Определяет директорию для постоянного хранения БД и пользовательских данных.
+    Приоритет:
+    1. Переменная окружения DATA_DIR.
+    2. Родительский каталог DATABASE_FILE, если задан явно.
+    3. Автоматический persistent volume /data в Linux/Docker-контейнерах, если смонтирован и доступен для записи.
+    4. Корневая папка проекта BASE_DIR (для локального запуска).
+    """
+    env_data_dir = os.getenv("DATA_DIR", "").strip()
+    if env_data_dir:
+        return Path(env_data_dir).expanduser()
+
+    env_db_file = os.getenv("DATABASE_FILE", "").strip()
+    if env_db_file:
+        return Path(env_db_file).expanduser().parent
+
+    if os.name != "nt":
+        container_data = Path("/data")
+        if container_data.is_dir() and os.access(container_data, os.W_OK):
+            return container_data
+
+    return BASE_DIR
+
+
+DATA_DIR = _resolve_data_dir()
+try:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+except Exception:
+    DATA_DIR = BASE_DIR
+
+_ENV_DATABASE_FILE = os.getenv("DATABASE_FILE", "").strip()
+DATABASE_FILE = DATA_DIR / "database.db"
+DB_PATH = Path(_ENV_DATABASE_FILE).expanduser() if _ENV_DATABASE_FILE else DATABASE_FILE
+try:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+except Exception:
+    DB_PATH = BASE_DIR / "database.db"
+
+USER_DATA_FILE = DATA_DIR / "user_preferences.json"
+USER_BACKUP_FILE = DATA_DIR / "user_preferences.json.bak"
+CHAT_DATA_FILE = DATA_DIR / "chats_preferences.json"
+SEEN_SUBSTITUTIONS_FILE = DATA_DIR / "seen_substitutions.json"
 TIMETABLE_CACHE_FILE = BASE_DIR / "timetable_cache.json"
 SUBSTITUTIONS_CACHE_FILE = BASE_DIR / "substitutions_cache.json"
 TEACHERS_DATA_FILE = BASE_DIR / "teachers.json"
-ADMINS_FILE = BASE_DIR / "admins.json"
+ADMINS_FILE = DATA_DIR / "admins.json"
+
+
+def _seed_persistent_data_files():
+    """
+    Если используется отдельная папка DATA_DIR (например, Docker volume /app/data или /data),
+    единоразово переносит стартовые файлы данных из BASE_DIR, если в DATA_DIR их ещё нет.
+    Существующие файлы в DATA_DIR никогда не перезаписываются.
+    """
+    if DATA_DIR.resolve() == BASE_DIR.resolve():
+        return
+
+    seed_targets = [
+        (BASE_DIR / "database.db", DB_PATH),
+        (BASE_DIR / "user_preferences.json", USER_DATA_FILE),
+        (BASE_DIR / "user_preferences.json.bak", USER_BACKUP_FILE),
+        (BASE_DIR / "chats_preferences.json", CHAT_DATA_FILE),
+        (BASE_DIR / "admins.json", ADMINS_FILE),
+        (BASE_DIR / "seen_substitutions.json", SEEN_SUBSTITUTIONS_FILE),
+    ]
+    for src, dst in seed_targets:
+        try:
+            if src.is_file() and not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+                if src.name == "database.db":
+                    for suffix in ("-wal", "-shm"):
+                        wal_src = Path(str(src) + suffix)
+                        wal_dst = Path(str(dst) + suffix)
+                        if wal_src.is_file() and not wal_dst.exists():
+                            shutil.copy2(wal_src, wal_dst)
+        except Exception:
+            pass
+
+
+_seed_persistent_data_files()
 
 # Начальное базовое количество пользователей (0 по умолчанию, реальный подсчёт с нуля)
 INITIAL_USER_COUNT = _safe_int(os.getenv("INITIAL_USER_COUNT"), 0)

@@ -324,6 +324,72 @@ def run_tests():
         assert stats_empty["active_users"] == 0 and stats_empty["total_accounts"] == 0, "Статистика пустой базы должна показывать 0!"
     print("  • Чистый счётчик 0 пользователей в пустой базе (отсутствие ошибки 97): ✅ OK")
 
+    # 18. Тест определения номеров кабинетов в заменах и базовом расписании
+    print("\n[ТЕСТ 18] Определение номеров кабинетов (замены учителей и учеников, алиасы, пустые кабинеты):")
+    # 18.1 Проверка, что в базовом расписании нет пустых элементов [''] в classrooms
+    for c_name, c_days in parser.get_regular_timetable().get("schedule", {}).items():
+        for d_lessons in c_days.values():
+            for cards in d_lessons.values():
+                for card in cards:
+                    for r in card.get("classrooms", []):
+                        assert str(r).strip() != "", f"В расписании {c_name} обнаружен пустой кабинет ''!"
+
+    # 18.2 Проверка алиасов помещений (Võimla -> 122, Arvutiklass -> 001)
+    voimla_sched = parser.get_classroom_schedule("Võimla")
+    assert "122" in voimla_sched["room_name"] and voimla_sched["total_lessons"] > 0, "Алиас 'Võimla' должен находить кабинет 122!"
+    arvuti_search = parser.search_school("Arvutiklass")
+    assert "001" in arvuti_search["classrooms"], "Поиск 'Arvutiklass' должен находить кабинет 001!"
+
+    # 18.3 Проверка замен учеников и учителей (с Vaheta ruumi, без Vaheta ruumi, Moved from period, Õpetaja:)
+    test_subst_rooms_date = "2026-09-25"  # Пятница
+    parser._substitutions_cache[test_subst_rooms_date] = {
+        "timestamp": 9999999999,
+        "data": {
+            "11A": [
+                {
+                    "period": "4",
+                    "info": "Matemaatika - Asendused: (Jasjukevitš Oksana) ➔ Romanova Žanna",
+                    "type": "change"
+                },
+                {
+                    "period": "5",
+                    "info": "Rühm 1: Inglise keel - Moved from period: 6, Õpetaja: Kulakova Dariya, Vaheta ruumi: (106) ➔ Arvutiklass",
+                    "type": "change"
+                },
+                {
+                    "period": "5",
+                    "info": "Rühm 2: Arvuti kasutamine uurimistöös - Moved from period: 6, Asendused: (Jasjukevitš Oksana) ➔ Test Teacher",
+                    "type": "change"
+                }
+            ],
+            "10B": [
+                {
+                    "period": "4",
+                    "info": "Rühm 2: Inglise keel - Õpetaja: Korzoun Tatiana, Vaheta ruumi: (301) ➔ V 0.k",
+                    "type": "change"
+                }
+            ]
+        },
+        "date": test_subst_rooms_date
+    }
+
+    day_11a = parser.format_day_combined_for_telegram("11A", target_date=date(2026, 9, 25))
+    assert "[🚪 каб." in day_11a, "В расписании дня ученика при замене должен отображаться номер кабинета!"
+    assert "Arvutiklass (001)" in day_11a, "Для Arvutiklass должен подставляться номер (001)!"
+
+    subst_11a = parser.format_substitutions_for_telegram(date_str=test_subst_rooms_date, class_name="11A")
+    assert "[🚪 каб." in subst_11a, "В списке замен класса должен отображаться кабинет!"
+
+    korzoun_subst = parser.get_teacher_substitutions("Korzoun Tatiana", date_str=test_subst_rooms_date)
+    assert len(korzoun_subst["substitutions"]) == 1
+    assert korzoun_subst["substitutions"][0]["teacher_role"] == "assigned", "Õpetaja: ... с Vaheta ruumi не должен помечаться как absent!"
+    assert korzoun_subst["substitutions"][0]["room"] == "V 0.k", f"Ожидался кабинет 'V 0.k', получено {korzoun_subst['substitutions'][0]['room']}"
+
+    romanova_subst_msg = parser.format_teacher_substitutions_for_telegram("Romanova Žanna", date_str=test_subst_rooms_date)
+    assert "[🚪 каб." in romanova_subst_msg, "В заменах учителя без Vaheta ruumi должен определяться кабинет исходного урока!"
+
+    print("  ✅ Номера кабинетов в расписании, заменах учеников и учителей работают корректно!")
+
     print("=" * 65)
     print("🎉 ВСЕ ТЕСТЫ БОТА, ПАРСЕРА, ПОДГРУПП И АДМИН-ПАНЕЛИ УСПЕШНО ПРОЙДЕНЫ!")
     print("=" * 65)

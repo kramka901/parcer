@@ -3516,7 +3516,9 @@ async def check_new_substitutions_job(context: ContextTypes.DEFAULT_TYPE):
                         for it in class_items:
                             icon = "❌" if it["type"] == "remove" else "⚠️" if it["type"] == "absent" else "🔄"
                             p_txt = f"{it['period']} урок: " if it.get("period") else ""
-                            lines.append(f"{icon} *{p_txt}*{it['info']}")
+                            room = await pcall(parser.resolve_substitution_room, d_str, it["class_name"], it)
+                            room_badge = f" [🚪 каб. {room}]" if room else ""
+                            lines.append(f"{icon} *{p_txt}*{it['info']}{room_badge}")
 
                         lines.append("\n_Отправьте /today или нажмите кнопки в меню для подробностей._")
                         msg = "\n".join(lines)
@@ -3558,7 +3560,9 @@ async def check_new_substitutions_job(context: ContextTypes.DEFAULT_TYPE):
                         for it in teacher_items:
                             icon = "❌" if it["type"] == "remove" else "⚠️" if it["type"] == "absent" else "🔄"
                             p_txt = f"{it['period']} урок" if it.get("period") else "Весь день"
-                            lines.append(f"🏫 Класс *{it['class_name']}* ({p_txt}):")
+                            room = await pcall(parser.resolve_substitution_room, d_str, it["class_name"], it)
+                            room_badge = f" [🚪 каб. {room}]" if room else ""
+                            lines.append(f"🏫 Класс *{it['class_name']}* ({p_txt}){room_badge}:")
                             lines.append(f"  {icon} {it['info']}\n")
 
                         lines.append("_Отправьте /today или нажмите кнопки в меню для подробностей._")
@@ -3599,7 +3603,9 @@ async def check_new_substitutions_job(context: ContextTypes.DEFAULT_TYPE):
                     for it in group_items:
                         icon = "❌" if it["type"] == "remove" else "⚠️" if it["type"] == "absent" else "🔄"
                         p_txt = f"{it['period']} урок: " if it.get("period") else ""
-                        lines.append(f"{icon} *{p_txt}*{it['info']}")
+                        room = await pcall(parser.resolve_substitution_room, d_str, it["class_name"], it)
+                        room_badge = f" [🚪 каб. {room}]" if room else ""
+                        lines.append(f"{icon} *{p_txt}*{it['info']}{room_badge}")
 
                     lines.append("\n_Нажмите кнопки ниже для просмотра расписания:_")
                     msg = "\n".join(lines)
@@ -3650,6 +3656,12 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 # ================= Главная функция запуска бота =================
 
+async def _on_shutdown(app: Application):
+    """Сбрасывает WAL-журнал SQLite на диск при остановке или перезапуске бота."""
+    db.checkpoint()
+    logger.info("База данных SQLite синхронизирована (WAL checkpoint выполнен).")
+
+
 def main():
     if not TELEGRAM_BOT_TOKEN or TELEGRAM_BOT_TOKEN == "ВАШ_ТОКЕН_БОТА_ЗДЕСЬ":
         print("\n" + "!" * 60)
@@ -3660,8 +3672,13 @@ def main():
         return
 
     logger.info("Запуск Telegram бота Tallinna Mustjõe Gümnaasium...")
+    logger.info(
+        f"База данных: {db.db_path} | "
+        f"Аккаунтов: {db.get_total_users_count()} (активных: {db.get_active_users_count()}), "
+        f"Чатов: {len(db.get_all_chats())}, Админов: {len(db.get_admins())}"
+    )
 
-    app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
+    app = Application.builder().token(TELEGRAM_BOT_TOKEN).post_shutdown(_on_shutdown).build()
 
     # Регистрация глобального перехватчика ошибок
     app.add_error_handler(error_handler)

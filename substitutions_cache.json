@@ -1,6 +1,6 @@
 {
   "2026-09-25": {
-    "timestamp": 1793030302.3039808,
+    "timestamp": 1796848617.0346904,
     "data": {
       "10A": [
         {
@@ -1301,7 +1301,7 @@
     "date": "2026-10-21"
   },
   "2026-10-26": {
-    "timestamp": 1794173699.955867,
+    "timestamp": 1796848990.2108417,
     "data": {},
     "date": "2026-10-26"
   },
@@ -1469,5 +1469,534 @@
     "timestamp": 1794174164.0196872,
     "data": {},
     "date": "2026-11-08"
+  },
+  "2026-12-09": {
+    "timestamp": 1796850773.4582174,
+    "data": {
+      "10A": [
+        {
+          "period": "2",
+          "info": "Füüsika - Asendused: (Resik Karit) ➔ Vannik Marina",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Poisid: Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Jasjukevitš Oksana, Vaheta ruumi: (Võimla) ➔ 208",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Jasjukevitš Oksana, Vaheta ruumi: (Võimla) ➔ 208",
+          "type": "change"
+        }
+      ],
+      "10B": [
+        {
+          "period": "4",
+          "info": "Rühm 2: Inglise keel - Õpetaja: Korzoun Tatiana, Vaheta ruumi: (301) ➔ 107",
+          "type": "change"
+        },
+        {
+          "period": "(7)",
+          "info": "Poisid: Kehaline kasvatus - Voskoboinikov Vladimir, Tühistatud",
+          "type": "remove"
+        },
+        {
+          "period": "(7)",
+          "info": "Tüdrukud: Kehaline kasvatus - Trjapitškina Jekaterina, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "11A": [
+        {
+          "period": "5",
+          "info": "Rühm 2: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Kulakova Dariya",
+          "type": "change"
+        },
+        {
+          "period": "6",
+          "info": "Tallinna lugu - Asendused: (Resik Karit) ➔ Grihhina Irina",
+          "type": "change"
+        },
+        {
+          "period": "7",
+          "info": "Rühm 2: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Kulakova Dariya",
+          "type": "change"
+        }
+      ],
+      "11B": [
+        {
+          "period": "4",
+          "info": "Poisid: Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Nisu Kris-Marie, Vaheta ruumi: (Võimla) ➔ 301",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Nisu Kris-Marie, Vaheta ruumi: (Võimla) ➔ 302",
+          "type": "change"
+        },
+        {
+          "period": "(6)",
+          "info": "Rühm 2: Inglise keel - Krõlatov Pavel, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "11C": [
+        {
+          "period": "(1)",
+          "info": "Tüdrukud: Kehaline kasvatus - Trjapitškina Jekaterina, Tühistatud",
+          "type": "remove"
+        },
+        {
+          "period": "(8)",
+          "info": "Tallinna lugu - Resik Karit, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "12A": [
+        {
+          "period": "4",
+          "info": "Rühm 1: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Ilnitskaja Olga, Vaheta ruumi: (105) ➔ 314",
+          "type": "change"
+        }
+      ],
+      "12B": [
+        {
+          "period": "1",
+          "info": "Rühm 1: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Ilnitskaja Olga, Vaheta ruumi: (105) ➔ 314",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Rühm 2: Eesti keel teise keelena - Asendused: (Soopalu Kristi) ➔ Lind Valeri",
+          "type": "change"
+        }
+      ],
+      "12C": [
+        {
+          "period": "2 - 3",
+          "info": "Rühm 1: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Ilnitskaja Olga, Vaheta ruumi: (105) ➔ 314",
+          "type": "change"
+        }
+      ],
+      "1E": [
+        {
+          "period": "4",
+          "info": "Kehaline kasvatus - Asendused: (Nisu Kris-Marie) ➔ Vannik Marina",
+          "type": "change"
+        }
+      ],
+      "2E": [
+        {
+          "period": "4",
+          "info": "Kehaline kasvatus - Asendused: (Nisu Kris-Marie) ➔ Vannik Marina",
+          "type": "change"
+        }
+      ],
+      "4-5E": [
+        {
+          "period": "(6)",
+          "info": "5E, Kogu klass: Informaatika - Maksimova Margarita, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "4A": [
+        {
+          "period": "5",
+          "info": "(Kehaline kasvatus) ➔ Inglise keel - Asendused: (Trjapitškina Jekaterina) ➔ Cojuhari Veronika, Vaheta ruumi: (Võimla) ➔ 209",
+          "type": "change"
+        }
+      ],
+      "5A": [
+        {
+          "period": "1",
+          "info": "Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Nisu Kris-Marie",
+          "type": "change"
+        }
+      ],
+      "6A": [
+        {
+          "period": "3",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Kaetri Maria",
+          "type": "change"
+        }
+      ],
+      "6B": [
+        {
+          "period": "1",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Romet Reet",
+          "type": "change"
+        }
+      ],
+      "6E": [
+        {
+          "period": "(6)",
+          "info": "5E, Kogu klass: Informaatika - Maksimova Margarita, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "6K": [
+        {
+          "period": "3",
+          "info": "Rühm 1: Eesti keel teise keelena - Asendused: (Nikkel Rita) ➔ Savitševa Svetlana",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Rühm 2: Eesti keel teise keelena - Asendused: (Nikkel Rita) ➔ Savitševa Svetlana",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Velbri Külli",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Rühm 1: Eesti keel teise keelena - Asendused: (Nikkel Rita) ➔ Üksiratsa Elona",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Rühm 2: Eesti keel teise keelena - Asendused: (Nikkel Rita) ➔ Üksiratsa Elona",
+          "type": "change"
+        }
+      ],
+      "8A": [
+        {
+          "period": "2",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Kivimets Raiko",
+          "type": "change"
+        }
+      ],
+      "8K": [
+        {
+          "period": "2",
+          "info": "Rühm 1: Eesti keel teise keelena - Asendused: (Nikkel Rita) ➔ Üksiratsa Elona, Vaheta ruumi: (308) ➔ 317",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Jasjukevitš Oksana",
+          "type": "change"
+        }
+      ],
+      "9K": [
+        {
+          "period": "(7)",
+          "info": "Ajalugu - Resik Karit, Tühistatud",
+          "type": "remove"
+        }
+      ]
+    },
+    "date": "2026-12-09"
+  },
+  "2026-12-10": {
+    "timestamp": 1796850774.0070765,
+    "data": {
+      "10A": [
+        {
+          "period": "2",
+          "info": "Rühm 2: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Kulakova Dariya",
+          "type": "change"
+        }
+      ],
+      "10B": [
+        {
+          "period": "4",
+          "info": "Füüsika - Asendused: (Resik Karit) ➔ Vannik Marina",
+          "type": "change"
+        }
+      ],
+      "10C": [
+        {
+          "period": "2",
+          "info": "Poisid: Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Nisu Kris-Marie",
+          "type": "change"
+        },
+        {
+          "period": "2",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Nisu Kris-Marie",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Rühm 1: Eesti keel teise keelena - Asendused: (Üksiratsa Elona) ➔ Kaetri Maria",
+          "type": "change"
+        },
+        {
+          "period": "(7)",
+          "info": "Füüsika - Resik Karit, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "11A": [
+        {
+          "period": "4",
+          "info": "Rühm 2: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Kulakova Dariya",
+          "type": "change"
+        }
+      ],
+      "11B": [
+        {
+          "period": "3",
+          "info": "Rühm 2: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Kulakova Dariya",
+          "type": "change"
+        },
+        {
+          "period": "6",
+          "info": "Tallinna lugu - Asendused: (Resik Karit) ➔ Grihhina Irina",
+          "type": "change"
+        }
+      ],
+      "11C": [
+        {
+          "period": "4",
+          "info": "Poisid: Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Svarval Svetlana, Vaheta ruumi: (Võimla) ➔ 112",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Svarval Svetlana, Vaheta ruumi: (Võimla) ➔ 112",
+          "type": "change"
+        },
+        {
+          "period": "5 - 6",
+          "info": "Rühm 2: Inglise keel - Asendused: (Krõlatov Pavel) ➔ Kulakova Dariya",
+          "type": "change"
+        }
+      ],
+      "12A": [
+        {
+          "period": "(1)",
+          "info": "Rühm 1: Inglise keel - Krõlatov Pavel, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "12B": [
+        {
+          "period": "3",
+          "info": "Liikumine välistingimustes - Asendused: (Voskoboinikov Vladimir) ➔ Ahv Albert, +312",
+          "type": "change"
+        }
+      ],
+      "2A": [
+        {
+          "period": "1",
+          "info": "Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Ubei-Kon Ivi, Vaheta ruumi: (Võimla) ➔ 214",
+          "type": "change"
+        }
+      ],
+      "3A": [
+        {
+          "period": "3",
+          "info": "Inglise keel - Asendused: (Dmitrieva Julia) ➔ Vandel Maret",
+          "type": "change"
+        }
+      ],
+      "3B": [
+        {
+          "period": "4",
+          "info": "Inglise keel - Asendused: (Dmitrieva Julia) ➔ Velbri Külli",
+          "type": "change"
+        }
+      ],
+      "4A": [
+        {
+          "period": "1",
+          "info": "Loodusõpetus - Asendused: (Leonova Julia) ➔ Lüdikainen Natalja",
+          "type": "change"
+        },
+        {
+          "period": "2",
+          "info": "Inglise keel - Asendused: (Dmitrieva Julia) ➔ Ionova Julia",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Kivimets Raiko",
+          "type": "change"
+        }
+      ],
+      "4B": [
+        {
+          "period": "2",
+          "info": "Matemaatika - Asendused: (Leonova Julia) ➔ Kaetri Maria",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Eesti keel teise keelena - Asendused: (Leonova Julia) ➔ Marmor Irene",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Loodusõpetus - Asendused: (Leonova Julia) ➔ Zavizion Jana",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Inimeseõpetus - Asendused: (Leonova Julia) ➔ Velbri Külli",
+          "type": "change"
+        }
+      ],
+      "5A": [
+        {
+          "period": "1",
+          "info": "Emakeel ja kultuur - Asendused: (Kobašova Tatjana) ➔ Kulagina Margarita",
+          "type": "change"
+        },
+        {
+          "period": "2",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Petrosjan Olga",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Matemaatika - Õpetaja: Einasto Natalie, Vaheta ruumi: (111) ➔ 209",
+          "type": "change"
+        }
+      ],
+      "5K": [
+        {
+          "period": "2",
+          "info": "Loodusõpetus - Asendused: (Tokmakova Olga) ➔ Vannik Marina",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Kehaline kasvatus - Asendused: (Voskoboinikov Vladimir) ➔ Romet Reet, Vaheta ruumi: (Võimla) ➔ 111",
+          "type": "change"
+        }
+      ],
+      "5L": [
+        {
+          "period": "6",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Kivimets Raiko",
+          "type": "change"
+        }
+      ],
+      "6A": [
+        {
+          "period": "1",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Einasto Natalie",
+          "type": "change"
+        },
+        {
+          "period": "2",
+          "info": "Rühm 1: Eesti keel teise keelena - Asendused: (Kaetri Maria) ➔ Üksiratsa Elona, Vaheta ruumi: (316) ➔ 317",
+          "type": "change"
+        }
+      ],
+      "6B": [
+        {
+          "period": "2",
+          "info": "Rühm 2: Eesti keel teise keelena - Asendused: (Petrosjan Olga) ➔ Lüdikainen Natalja, Vaheta ruumi: (309) ➔ 207",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Rühm 1: Inglise keel - Asendused: (Kovõlina Inna) ➔ Savitševa Svetlana, Vaheta ruumi: (108) ➔ 102",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Loodusõpetus - Asendused: (Tokmakova Olga) ➔ Einasto Natalie",
+          "type": "change"
+        }
+      ],
+      "6E": [
+        {
+          "period": "4",
+          "info": "Ühiskonnaõpetus - Asendused: (Petrosjan Olga) ➔ Jurgenovskene Ljubov",
+          "type": "change"
+        }
+      ],
+      "6K": [
+        {
+          "period": "1",
+          "info": "Loodusõpetus - Asendused: (Tokmakova Olga) ➔ Tesla Aleksander",
+          "type": "change"
+        },
+        {
+          "period": "2",
+          "info": "Rühm 1: Inglise keel - Asendused: (Kovõlina Inna) ➔ Savitševa Svetlana, Vaheta ruumi: (108) ➔ 102",
+          "type": "change"
+        },
+        {
+          "period": "3",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Nikkel Rita",
+          "type": "change"
+        }
+      ],
+      "7A": [
+        {
+          "period": "6",
+          "info": "Rühm 1: Eesti keel teise keelena - Moved from period: 7, Õpetaja: Jurgenovskene Ljubov",
+          "type": "change"
+        },
+        {
+          "period": "(6)",
+          "info": "Geograafia - Tokmakova Olga, Tühistatud",
+          "type": "remove"
+        },
+        {
+          "period": "(7)",
+          "info": "Rühm 1: Eesti keel teise keelena - Jurgenovskene Ljubov, Moved to period: 6",
+          "type": "remove"
+        }
+      ],
+      "7B": [
+        {
+          "period": "2",
+          "info": "Rühm 2: Inglise keel - Asendused: (Cojuhari Veronika) ➔ Uljev Andrei, Vaheta ruumi: (107) ➔ 315",
+          "type": "change"
+        },
+        {
+          "period": "5",
+          "info": "Geograafia - Asendused: (Tokmakova Olga) ➔ Ahv Albert",
+          "type": "change"
+        }
+      ],
+      "8A": [
+        {
+          "period": "3",
+          "info": "Geograafia - Asendused: (Tokmakova Olga) ➔ Vannik Marina",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Rühm 1: (Inglise keel) ➔ Eesti keel - Asendused: (Cojuhari Veronika) ➔ Petrosjan Olga",
+          "type": "change"
+        },
+        {
+          "period": "4",
+          "info": "Rühm 2: Inglise keel - Asendused: (Kovõlina Inna) ➔ Petrosjan Olga",
+          "type": "change"
+        }
+      ],
+      "8K": [
+        {
+          "period": "(7)",
+          "info": "Geograafia - Tokmakova Olga, Tühistatud",
+          "type": "remove"
+        }
+      ],
+      "9A": [
+        {
+          "period": "5",
+          "info": "Ajalugu - Asendused: (Resik Karit) ➔ Üksiratsa Elona, Vaheta ruumi: (304) ➔ 312",
+          "type": "change"
+        }
+      ],
+      "9K": [
+        {
+          "period": "3",
+          "info": "Tüdrukud: Kehaline kasvatus - Asendused: (Trjapitškina Jekaterina) ➔ Kivimets Raiko",
+          "type": "change"
+        }
+      ]
+    },
+    "date": "2026-12-10"
   }
 }
