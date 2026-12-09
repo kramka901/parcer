@@ -16,7 +16,6 @@ COPY . .
 
 # Создаём и объявляем volume для сохранения базы данных между перезапусками контейнера
 RUN mkdir -p /app/data
-VOLUME ["/app/data"]
 
 # Запуск бота
 CMD ["python", "main.py"]
