@@ -268,6 +268,7 @@ def run_tests():
             env = os.environ.copy()
             env["DATA_DIR"] = str(mig_dir / "persisted_data")
             env.pop("DATABASE_FILE", None)
+            env.pop("RAILWAY_VOLUME_MOUNT_PATH", None)
             out = subprocess.check_output(
                 [sys.executable, "-c", "from database import db; print(db.db_path)"],
                 cwd=str(BASE_DIR),
@@ -276,7 +277,20 @@ def run_tests():
             ).strip()
             expected_path = str((mig_dir / "persisted_data" / "database.db").resolve())
             assert str(Path(out).resolve()) == expected_path, f"db.db_path проигнорировал DATA_DIR: {out} != {expected_path}"
-            print("  • Миграция .bak и путь через DATA_DIR/DATABASE_FILE: ✅ OK")
+
+            env_rw = os.environ.copy()
+            env_rw.pop("DATA_DIR", None)
+            env_rw.pop("DATABASE_FILE", None)
+            env_rw["RAILWAY_VOLUME_MOUNT_PATH"] = str(mig_dir / "railway_vol")
+            out_rw = subprocess.check_output(
+                [sys.executable, "-c", "from database import db; print(db.db_path)"],
+                cwd=str(BASE_DIR),
+                env=env_rw,
+                text=True
+            ).strip()
+            expected_rw = str((mig_dir / "railway_vol" / "database.db").resolve())
+            assert str(Path(out_rw).resolve()) == expected_rw, f"db.db_path проигнорировал RAILWAY_VOLUME_MOUNT_PATH: {out_rw} != {expected_rw}"
+            print("  • Миграция .bak и пути через DATA_DIR / RAILWAY_VOLUME_MOUNT_PATH: ✅ OK")
         finally:
             shutil.rmtree(mig_dir, ignore_errors=True)
 

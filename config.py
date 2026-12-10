@@ -192,13 +192,18 @@ def _resolve_data_dir() -> Path:
     Определяет директорию для постоянного хранения БД и пользовательских данных.
     Приоритет:
     1. Переменная окружения DATA_DIR.
-    2. Родительский каталог DATABASE_FILE, если задан явно.
-    3. Автоматический persistent volume /data в Linux/Docker-контейнерах, если смонтирован и доступен для записи.
-    4. Корневая папка проекта BASE_DIR (для локального запуска).
+    2. Автоматический том Railway (RAILWAY_VOLUME_MOUNT_PATH).
+    3. Родительский каталог DATABASE_FILE, если задан явно.
+    4. Автоматический persistent volume /data в Linux/Docker-контейнерах, если смонтирован и доступен для записи.
+    5. Корневая папка проекта BASE_DIR (для локального запуска).
     """
     env_data_dir = os.getenv("DATA_DIR", "").strip()
     if env_data_dir:
         return Path(env_data_dir).expanduser()
+
+    railway_vol = os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+    if railway_vol:
+        return Path(railway_vol).expanduser()
 
     env_db_file = os.getenv("DATABASE_FILE", "").strip()
     if env_db_file:
