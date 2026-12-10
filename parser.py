@@ -157,6 +157,7 @@ class MJGParser:
         "keemia": "306",
     }
 
+<<<<<<< HEAD
     _SEARCH_ROOM_ALIASES: Dict[str, str] = {
         "компьютерный класс": "001",
         "информатика": "001",
@@ -176,6 +177,8 @@ class MJGParser:
         "химия": "306",
     }
 
+=======
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -858,6 +861,7 @@ class MJGParser:
                 short_to_name[r_short] = r_name
         return name_to_short, short_to_name
 
+<<<<<<< HEAD
     def _normalize_room_short(self, room_str: str) -> str:
         """Приводит название или номер кабинета к его короткому коду (напр. 'Võimla' -> '122')"""
         clean = str(room_str or "").strip().rstrip(".")
@@ -883,6 +887,17 @@ class MJGParser:
         mapped_name = short_to_name_low.get(clean.lower())
         if mapped_name and mapped_name.lower() != clean.lower() and mapped_name.lower() not in clean.lower():
             return f"{clean} ({mapped_name})"
+=======
+    def _format_room_label(self, room_str: str) -> str:
+        """Если передано название кабинета (напр. Arvutiklass), добавляет его номер (напр. Arvutiklass (001))"""
+        clean = str(room_str or "").strip()
+        if not clean:
+            return ""
+        name_to_short, _ = self._get_room_aliases()
+        mapped_short = name_to_short.get(clean.lower())
+        if mapped_short and mapped_short.lower() != clean.lower() and mapped_short not in clean:
+            return f"{clean} ({mapped_short})"
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
         return clean
 
     def _get_card_rooms(
@@ -947,12 +962,20 @@ class MJGParser:
         norm_room = str(room_query).strip()
         all_rooms = self.get_all_classrooms()
         name_to_short, short_to_name = self._get_room_aliases()
+<<<<<<< HEAD
         search_aliases = {**name_to_short, **self._SEARCH_ROOM_ALIASES}
 
         # Поиск точного, алиасного (напр. Võimla / спортзал -> 122) или частичного совпадения кабинета
         matched_room = None
         if norm_room.lower() in search_aliases:
             alias_short = search_aliases[norm_room.lower()]
+=======
+
+        # Поиск точного, алиасного (напр. Võimla -> 122) или частичного совпадения кабинета
+        matched_room = None
+        if norm_room.lower() in name_to_short:
+            alias_short = name_to_short[norm_room.lower()]
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
             if alias_short in all_rooms:
                 matched_room = alias_short
 
@@ -962,7 +985,11 @@ class MJGParser:
                     matched_room = r
                     break
         if not matched_room:
+<<<<<<< HEAD
             for alias_name, alias_short in search_aliases.items():
+=======
+            for alias_name, alias_short in name_to_short.items():
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                 if norm_room.lower() in alias_name and alias_short in all_rooms:
                     matched_room = alias_short
                     break
@@ -1125,6 +1152,7 @@ class MJGParser:
                             occupied_map.setdefault(r_str, []).append({
                                 "class_name": c_name,
                                 "subject": card.get("subject", ""),
+<<<<<<< HEAD
                                 "teachers": card.get("teachers", []),
                                 "group": card.get("group", "")
                             })
@@ -1191,6 +1219,11 @@ class MJGParser:
                                     "group": parsed_it.get("group", "")
                                 })
 
+=======
+                                "teachers": card.get("teachers", [])
+                            })
+
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
         occupied_rooms = sorted(list(occupied_map.keys()))
         free_rooms = [r for r in all_rooms if r not in occupied_map]
 
@@ -1437,6 +1470,7 @@ class MJGParser:
     # ================= Замены для конкретного учителя =================
 
     @staticmethod
+<<<<<<< HEAD
     def _extract_rooms_from_subst_info(info: str) -> List[str]:
         """Извлекает новые/добавленные кабинеты из строки замены EduPage (Vaheta ruumi, Ruum, +каб)"""
         if not info:
@@ -1492,6 +1526,22 @@ class MJGParser:
         """Извлекает новый кабинет из строки замены EduPage (Vaheta ruumi, Ruum, +каб)"""
         rooms = MJGParser._extract_rooms_from_subst_info(info)
         return ", ".join(rooms) if rooms else None
+=======
+    def _extract_room_from_subst_info(info: str) -> Optional[str]:
+        """Извлекает новый кабинет из строки замены EduPage (Vaheta ruumi: (old) ➔ new)"""
+        if not info:
+            return None
+        r_match = re.search(
+            r'Vaheta ruumi:\s*(?:\([^)]+\)\s*➔\s*)?([^,;]+)',
+            info,
+            re.IGNORECASE
+        )
+        if r_match:
+            val = r_match.group(1).strip().rstrip(".")
+            if val:
+                return val
+        return None
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
 
     @staticmethod
     def _parse_subst_info(info: str) -> Dict[str, Any]:
@@ -1514,7 +1564,11 @@ class MJGParser:
             cand_prefix = prefix_match.group(1).strip()
             if cand_prefix.lower() not in (
                 "asendused", "õpetaja", "учитель", "vaheta ruumi",
+<<<<<<< HEAD
                 "moved from period", "moved to period", "ruum"
+=======
+                "moved from period", "moved to period"
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
             ):
                 res["group"] = cand_prefix
                 rest = prefix_match.group(2).strip()
@@ -1550,6 +1604,7 @@ class MJGParser:
         if cancelled_match:
             res["cancelled_teacher"] = cancelled_match.group(1).strip()
 
+<<<<<<< HEAD
         if (
             not res["absent_teacher"]
             and not res["sub_teacher"]
@@ -1560,6 +1615,8 @@ class MJGParser:
             if paren_teacher:
                 res["absent_teacher"] = paren_teacher.group(1).strip()
 
+=======
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
         moved_from_match = re.search(r'Moved from period:\s*(\d+)', info, re.IGNORECASE)
         if moved_from_match:
             res["moved_from_period"] = int(moved_from_match.group(1))
@@ -1584,18 +1641,113 @@ class MJGParser:
         item: Dict[str, Any]
     ) -> Optional[str]:
         """
+<<<<<<< HEAD
         Возвращает номер кабинета для замены только в том случае,
         если смена или назначение кабинета явно указаны на сайте EduPage
         ('Vaheta ruumi: ...', 'Ruum: ...', '+каб').
         Если на сайте кабинет не указан, ничего не додумывает и возвращает None.
+=======
+        Определяет номер кабинета для замены:
+        1) из 'Vaheta ruumi: ...' (если кабинет изменён)
+        2) из базового расписания класса на этот день/урок (или Moved from period)
+        3) из основного кабинета заменяющего / назначенного преподавателя
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
         """
         if not item or item.get("type") == "absent":
             return None
 
         info = item.get("info", "") or ""
+<<<<<<< HEAD
         explicit_rooms = self._extract_rooms_from_subst_info(info)
         if explicit_rooms:
             return self._format_room_list(explicit_rooms)
+=======
+        explicit_room = self._extract_room_from_subst_info(info)
+        if explicit_room:
+            return self._format_room_label(explicit_room)
+
+        parsed = self._parse_subst_info(info)
+        norm_class = self.normalize_class_name(class_name)
+
+        # Определяем день недели
+        weekday: Optional[int] = None
+        if date_str:
+            try:
+                weekday = datetime.strptime(date_str, "%Y-%m-%d").weekday()
+            except ValueError:
+                weekday = None
+
+        # 2. Ищем исходный урок в базовом расписании класса
+        if weekday is not None and 0 <= weekday < 5 and norm_class and norm_class != "Все":
+            class_sched = self.get_class_schedule(norm_class, day_index=weekday)
+            day_sched = class_sched.get(weekday, {}) if class_sched else {}
+
+            target_periods: List[int] = []
+            if parsed.get("moved_from_period") is not None:
+                target_periods.append(parsed["moved_from_period"])
+            for p in parse_period_numbers(item.get("period", "")):
+                if p not in target_periods:
+                    target_periods.append(p)
+
+            candidates: List[Tuple[int, Dict[str, Any]]] = []
+            grp_low = parsed.get("group", "").lower()
+            subj_low = parsed.get("subject_part", "").lower()
+            orig_teacher = (
+                parsed.get("absent_teacher")
+                or parsed.get("cancelled_teacher")
+                or parsed.get("assigned_teacher")
+            ).lower()
+
+            for p in target_periods:
+                for card in day_sched.get(p, []):
+                    score = 0
+                    c_grp = str(card.get("group", "")).lower()
+                    if grp_low and c_grp:
+                        if grp_low in c_grp or c_grp in grp_low:
+                            score += 10
+                        else:
+                            score -= 10
+                    elif grp_low and not c_grp:
+                        score -= 2
+
+                    if orig_teacher:
+                        c_teachers = [t.lower() for t in card.get("teachers", [])]
+                        if any(orig_teacher in ct or ct in orig_teacher for ct in c_teachers):
+                            score += 8
+
+                    c_subj = str(card.get("subject", "")).lower()
+                    if subj_low and c_subj and c_subj in subj_low:
+                        score += 5
+
+                    # Небольшой приоритет, если это именно исходный период при Moved from period
+                    if parsed.get("moved_from_period") is not None and p == parsed["moved_from_period"]:
+                        score += 2
+
+                    candidates.append((score, card))
+
+            if candidates:
+                candidates.sort(key=lambda x: x[0], reverse=True)
+                best_score, best_card = candidates[0]
+                if best_score >= 0:
+                    rooms = self._get_card_rooms(best_card, norm_class)
+                    if rooms:
+                        return ", ".join(self._format_room_label(r) for r in rooms)
+
+        # 3. Запасной вариант: основной кабинет активного (или заменяемого) преподавателя
+        for t_cand in (
+            parsed.get("sub_teacher"),
+            parsed.get("assigned_teacher"),
+            parsed.get("absent_teacher"),
+            parsed.get("cancelled_teacher"),
+        ):
+            if not t_cand:
+                continue
+            norm_t = self.normalize_teacher_name(t_cand) or t_cand
+            t_info = self.get_teacher_classrooms(norm_t)
+            prim = t_info.get("primary_room")
+            if prim:
+                return self._format_room_label(prim)
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
 
         return None
 
@@ -1838,7 +1990,11 @@ class MJGParser:
                         time_part = f"_{card['time']}_ " if card.get("time") else ""
                         teachers = f" ({', '.join(card['teachers'])})" if card.get("teachers") else ""
                         card_rooms = self._get_card_rooms(card, norm_class)
+<<<<<<< HEAD
                         rooms = f" [каб. {self._format_room_list(card_rooms)}]" if card_rooms else ""
+=======
+                        rooms = f" [каб. {', '.join(card_rooms)}]" if card_rooms else ""
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                         grp_label = f" {format_group_label(card['group'])}" if card.get("group") else ""
 
                         lines.append(f"  *{p_num}.* {time_part}*{card['subject']}*{grp_label}{teachers}{rooms}")
@@ -1959,7 +2115,11 @@ class MJGParser:
                         for card in unaffected_cards:
                             teachers = f" ({', '.join(card['teachers'])})" if card.get("teachers") else ""
                             card_rooms = self._get_card_rooms(card, norm_class)
+<<<<<<< HEAD
                             rooms = f" [каб. {self._format_room_list(card_rooms)}]" if card_rooms else ""
+=======
+                            rooms = f" [каб. {', '.join(card_rooms)}]" if card_rooms else ""
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                             grp_label = f" {format_group_label(card['group'])}" if card.get("group") else ""
                             lines.append(f"*{p_num}.* {time_str}*{card['subject']}*{grp_label}{teachers}{rooms}")
                     elif not visible_substs and not reg_cards:
@@ -1986,9 +2146,15 @@ class MJGParser:
         other_r = [r for r in all_r if r != prim_r]
 
         if prim_r and other_r:
+<<<<<<< HEAD
             lines.append(f"🚪 *Кабинеты преподавания:* *{self._format_room_label(prim_r)}* (основной), {self._format_room_list(other_r)}\n")
         elif prim_r:
             lines.append(f"🚪 *Основной кабинет:* *{self._format_room_label(prim_r)}*\n")
+=======
+            lines.append(f"🚪 *Кабинеты преподавания:* *{prim_r}* (основной), {', '.join(other_r)}\n")
+        elif prim_r:
+            lines.append(f"🚪 *Основной кабинет:* *{prim_r}*\n")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
         else:
             lines.append("")
 
@@ -2007,7 +2173,11 @@ class MJGParser:
                         time_part = f"_{card['time']}_ " if card.get("time") else ""
                         c_name = f"Класс *{card.get('class_name', '')}*"
                         card_rooms = self._get_card_rooms(card, card.get("class_name"))
+<<<<<<< HEAD
                         rooms = f" [🚪 каб. {self._format_room_list(card_rooms)}]" if card_rooms else (f" [🚪 каб. {self._format_room_label(prim_r)}]" if prim_r else " [каб. не указан]")
+=======
+                        rooms = f" [🚪 каб. {', '.join(card_rooms)}]" if card_rooms else (f" [🚪 каб. {prim_r}]" if prim_r else " [каб. не указан]")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                         grp_label = f" ({format_group_label(card['group'])})" if card.get("group") else ""
                         lines.append(f"  *{p_num}.* {time_part}{c_name}{grp_label} — *{card['subject']}*{rooms}")
             lines.append("")
@@ -2085,9 +2255,15 @@ class MJGParser:
         ]
 
         if prim_r and other_r:
+<<<<<<< HEAD
             lines.append(f"🚪 Кабинет(ы): *{self._format_room_label(prim_r)}* (также: {self._format_room_list(other_r)})\n")
         elif prim_r:
             lines.append(f"🚪 Кабинет: *{self._format_room_label(prim_r)}*\n")
+=======
+            lines.append(f"🚪 Кабинет(ы): *{prim_r}* (также: {', '.join(other_r)})\n")
+        elif prim_r:
+            lines.append(f"🚪 Кабинет: *{prim_r}*\n")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
         else:
             lines.append("")
 
@@ -2119,7 +2295,11 @@ class MJGParser:
                     for card in reg_cards:
                         c_name = f"Класс *{card.get('class_name', '')}*"
                         card_rooms = self._get_card_rooms(card, card.get("class_name"))
+<<<<<<< HEAD
                         rooms = f" [🚪 каб. {self._format_room_list(card_rooms)}]" if card_rooms else (f" [🚪 каб. {self._format_room_label(prim_r)}]" if prim_r else " [каб. не указан]")
+=======
+                        rooms = f" [🚪 каб. {', '.join(card_rooms)}]" if card_rooms else (f" [🚪 каб. {prim_r}]" if prim_r else " [каб. не указан]")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                         grp_label = f" ({format_group_label(card['group'])})" if card.get("group") else ""
                         lines.append(f"*{p_num}.* {time_str}{c_name}{grp_label} — *{card['subject']}*{rooms}")
                 else:
@@ -2257,7 +2437,11 @@ class MJGParser:
         elif cur_l:
             c_name = cur_l.get("class_name", "")
             c_rooms = self._get_card_rooms(cur_l, c_name)
+<<<<<<< HEAD
             rooms = self._format_room_list(c_rooms) if c_rooms else "не указан"
+=======
+            rooms = ", ".join(c_rooms) if c_rooms else "не указан"
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
             subj = cur_l.get("subject", "")
             t_str = f" ({cur_l['time']})" if cur_l.get("time") else ""
             lines.append(f"🟢 *ИДЕТ УРОК:* *{cur_p}-й урок*{t_str}")
@@ -2282,7 +2466,11 @@ class MJGParser:
         elif next_l:
             c_next = next_l.get("class_name", "")
             next_rooms = self._get_card_rooms(next_l, c_next)
+<<<<<<< HEAD
             r_next = self._format_room_list(next_rooms) if next_rooms else "не указан"
+=======
+            r_next = ", ".join(next_rooms) if next_rooms else "не указан"
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
             subj_next = next_l.get("subject", "")
             t_next = f" ({next_l['time']})" if next_l.get("time") else ""
             lines.append(f"🔜 *Следующий урок:* *{next_p}-й урок*{t_next}")
@@ -2316,7 +2504,11 @@ class MJGParser:
             p_count = room_counts.get(primary_room, 0)
             p_subjs = ", ".join(subjects_by_room.get(primary_room, []))
             subjs_text = f" ({p_subjs})" if p_subjs else ""
+<<<<<<< HEAD
             lines.append(f"🏛 *Основной кабинет:* *{self._format_room_label(primary_room)}*{subjs_text} — *{p_count}* ур./нед.")
+=======
+            lines.append(f"🏛 *Основной кабинет:* *{primary_room}*{subjs_text} — *{p_count}* ур./нед.")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
 
         other_rooms = [r for r in all_rooms if r != primary_room]
         if other_rooms:
@@ -2325,7 +2517,11 @@ class MJGParser:
                 r_c = room_counts.get(r, 0)
                 r_s = ", ".join(subjects_by_room.get(r, []))
                 s_note = f" [{r_s}]" if r_s else ""
+<<<<<<< HEAD
                 other_parts.append(f"*{self._format_room_label(r)}*{s_note} ({r_c} ур.)")
+=======
+                other_parts.append(f"*{r}*{s_note} ({r_c} ур.)")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
             lines.append(f"📍 *Другие кабинеты:* {', '.join(other_parts)}")
 
         lines.append("\n📅 *Кабинеты по дням недели:*")
@@ -2335,14 +2531,22 @@ class MJGParser:
             if not day_rooms:
                 lines.append(f"  • *{d_name}:* уроков нет")
             else:
+<<<<<<< HEAD
                 day_str = ", ".join([f"каб. *{self._format_room_label(r)}*" for r in day_rooms])
+=======
+                day_str = ", ".join([f"каб. *{r}*" for r in day_rooms])
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                 lines.append(f"  • *{d_name}:* {day_str}")
 
         lines.append("\n🏫 *Классы по кабинетам:*")
         for r in all_rooms:
             cls_list = classes_by_room.get(r, [])
             cls_str = ", ".join(cls_list) if cls_list else "—"
+<<<<<<< HEAD
             lines.append(f"  • Каб. *{self._format_room_label(r)}*: классы {cls_str}")
+=======
+            lines.append(f"  • Каб. *{r}*: классы {cls_str}")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
 
         lines.append("\n_💡 Нажмите «Где сейчас?», чтобы узнать, где учитель находится прямо в данный момент._")
         return "\n".join(lines).strip()
@@ -2361,11 +2565,19 @@ class MJGParser:
             all_r = tc.get("all_rooms", [])
             other = [r for r in all_r if r != prim]
             if prim and other:
+<<<<<<< HEAD
                 lines.append(f"• *{t}* ➔ каб. *{self._format_room_label(prim)}* _(также: {self._format_room_list(other)})_")
             elif prim:
                 lines.append(f"• *{t}* ➔ каб. *{self._format_room_label(prim)}*")
             elif all_r:
                 lines.append(f"• *{t}* ➔ каб. *{self._format_room_list(all_r)}*")
+=======
+                lines.append(f"• *{t}* ➔ каб. *{prim}* _(также: {', '.join(other)})_")
+            elif prim:
+                lines.append(f"• *{t}* ➔ каб. *{prim}*")
+            elif all_r:
+                lines.append(f"• *{t}* ➔ каб. *{', '.join(all_r)}*")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
 
         lines.append("\n💡 _Чтобы посмотреть расписание кабинета: `/room <номер>` (напр. `/room 106`)_")
         lines.append("💡 _Чтобы посмотреть расписание учителя: `/teacher <фамилия>`_")
@@ -2418,8 +2630,12 @@ class MJGParser:
                 res["classrooms"].append(r)
         if len(clean_room) >= 2:
             name_to_short, _ = self._get_room_aliases()
+<<<<<<< HEAD
             search_aliases = {**name_to_short, **self._SEARCH_ROOM_ALIASES}
             for alias_name, alias_short in search_aliases.items():
+=======
+            for alias_name, alias_short in name_to_short.items():
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                 if clean_room in alias_name and alias_short in all_rooms and alias_short not in res["classrooms"]:
                     res["classrooms"].append(alias_short)
 
@@ -2463,12 +2679,20 @@ class MJGParser:
             for t in res["teachers"][:5]:
                 t_info = self.get_teacher_classrooms(t)
                 prim = t_info.get("primary_room")
+<<<<<<< HEAD
                 prim_str = f" [🚪 каб. *{self._format_room_label(prim)}*]" if prim else ""
+=======
+                prim_str = f" [🚪 каб. *{prim}*]" if prim else ""
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
                 lines.append(f"  • *{t}*{prim_str} — `/teacher {t}`")
             lines.append("")
 
         if res["classrooms"]:
+<<<<<<< HEAD
             lines.append(f"🚪 *Кабинеты:* {', '.join([f'*{self._format_room_label(r)}*' for r in res['classrooms'][:10]])}")
+=======
+            lines.append(f"🚪 *Кабинеты:* {', '.join([f'*{r}*' for r in res['classrooms'][:10]])}")
+>>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
             lines.append("  _Команда:_ `/room <номер>`\n")
 
         if res["subjects"]:
