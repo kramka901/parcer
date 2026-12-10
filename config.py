@@ -82,12 +82,12 @@ def _load_all_env_variables() -> str:
     3. Заносит ВСЕ найденные переменные в os.environ.
     4. Возвращает найденный валидный Telegram Bot Token.
     """
-    # 1. Попытка стандартной загрузки через python-dotenv
+    # 1. Попытка стандартной загрузки через python-dotenv (не перезаписываем переменные окружения хостинга)
     if load_dotenv:
         for cand in _CANDIDATE_ENV_PATHS:
             if cand.is_file():
                 try:
-                    load_dotenv(cand, override=True)
+                    load_dotenv(cand, override=False)
                 except Exception:
                     pass
 
