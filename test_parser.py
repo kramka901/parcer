@@ -309,11 +309,13 @@ def run_tests():
     with tempfile.TemporaryDirectory() as tmp_dir:
         empty_db_path = Path(tmp_dir) / "empty_test.db"
         empty_user_file = Path(tmp_dir) / "empty_users.json"
+        empty_user_backup_file = Path(tmp_dir) / "empty_users.json.bak"
         empty_admins_file = Path(tmp_dir) / "empty_admins.json"
         empty_chats_file = Path(tmp_dir) / "empty_chats.json"
         empty_db = Database(
             db_path=empty_db_path,
             user_data_file=empty_user_file,
+            user_backup_file=empty_user_backup_file,
             admins_file=empty_admins_file,
             chat_data_file=empty_chats_file,
             enable_json_sync=False
