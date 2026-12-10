@@ -388,7 +388,6 @@ def run_tests():
     assert korzoun_subst["substitutions"][0]["room"] == "V 0.k", f"Ожидался кабинет 'V 0.k', получено {korzoun_subst['substitutions'][0]['room']}"
 
     romanova_subst_msg = parser.format_teacher_substitutions_for_telegram("Romanova Žanna", date_str=test_subst_rooms_date)
-<<<<<<< HEAD
     assert "[🚪 каб." not in romanova_subst_msg, "Если на сайте не указана замена кабинета, бот не должен додумывать кабинет!"
 
     # 18.4 Русские алиасы спортзала и проверка: без явной замены кабинета на сайте кабинет не выдумывается
@@ -430,9 +429,6 @@ def run_tests():
     }) == "312"
     vosk_rooms_msg = parser.format_teacher_classrooms_for_telegram("Voskoboinikov Vladimir")
     assert "122 (Võimla)" in vosk_rooms_msg, "В кабинетах учителя физкультуры должно отображаться '122 (Võimla)'!"
-=======
-    assert "[🚪 каб." in romanova_subst_msg, "В заменах учителя без Vaheta ruumi должен определяться кабинет исходного урока!"
->>>>>>> eb451b9687200dc367d221d5b3aba2b7eb8d94eb
 
     print("  ✅ Номера кабинетов в расписании, заменах учеников и учителей работают корректно!")
 
