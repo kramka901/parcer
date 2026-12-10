@@ -54,6 +54,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+BOT_CHANNEL_URL = "https://t.me/+BdTQYJz7mE42YTYy"
+
 # Инициализация парсера
 parser = MJGParser()
 
@@ -301,7 +303,8 @@ def get_role_selection_keyboard() -> InlineKeyboardMarkup:
     """Выбор роли при первом старте или смене"""
     keyboard = [
         [InlineKeyboardButton("👨‍🎓 Я ученик / родитель", callback_data="role_choose_student")],
-        [InlineKeyboardButton("👩‍🏫 Я учитель", callback_data="role_choose_teacher")]
+        [InlineKeyboardButton("👩‍🏫 Я учитель", callback_data="role_choose_teacher")],
+        [InlineKeyboardButton("📢 Telegram-канал бота", url=BOT_CHANNEL_URL)],
     ]
     return InlineKeyboardMarkup(keyboard)
 
@@ -333,7 +336,10 @@ def get_main_menu_keyboard(user_id: int) -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton(f"👩‍🏫 Профиль: {user_teacher}", callback_data="btn_profile"),
-            ]
+            ],
+            [
+                InlineKeyboardButton("📢 Telegram-канал бота", url=BOT_CHANNEL_URL),
+            ],
         ]
         if is_admin:
             buttons.append([InlineKeyboardButton("👑 Меню администратора", callback_data="admin_panel")])
@@ -370,6 +376,9 @@ def get_main_menu_keyboard(user_id: int) -> InlineKeyboardMarkup:
 
     buttons.append([
         InlineKeyboardButton("⚙️ Мой профиль и подгруппы", callback_data="btn_profile")
+    ])
+    buttons.append([
+        InlineKeyboardButton("📢 Telegram-канал бота", url=BOT_CHANNEL_URL)
     ])
 
     if is_admin:
@@ -776,6 +785,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"👋 Здравствуйте, *{user.first_name}*!\n\n"
             f"Добро пожаловать в официальный бот расписания и замен уроков "
             f"для *Tallinna Mustjõe Gümnaasium* (www.mjg.ee).\n\n"
+            f"📢 *Telegram-канал бота:* {BOT_CHANNEL_URL}\n\n"
             f"Пожалуйста, выберите, кто вы:\n"
             f"_(Вы всегда сможете изменить этот выбор позже в меню)_ 👇"
         )
@@ -788,13 +798,15 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text = (
             f"👋 Здравствуйте, *{teacher_name}*!\n\n"
             f"Вы авторизованы как *Преподаватель* школы MJG.\n"
-            f"Здесь вы можете смотреть свои уроки, кабинеты, замены и получать уведомления."
+            f"Здесь вы можете смотреть свои уроки, кабинеты, замены и получать уведомления.\n\n"
+            f"📢 *Telegram-канал бота:* {BOT_CHANNEL_URL}"
         )
     else:
         user_class = user_prefs.get_class(user_id)
         text = (
             f"👋 Привет, *{user.first_name}*!\n\n"
             f"Ваш текущий класс: *{user_class}* (Ученик / Родитель).\n"
+            f"📢 *Telegram-канал бота:* {BOT_CHANNEL_URL}\n\n"
             f"Выберите интересующий пункт ниже 👇"
         )
 
@@ -1807,6 +1819,7 @@ async def _process_callback_query(update: Update, context: ContextTypes.DEFAULT_
         greeting = (
             "🏠 *Главное меню Tallinna Mustjõe Gümnaasium:*\n\n"
             f"Текущая роль: *{'Преподаватель (' + (user_teacher or '') + ')' if role == 'teacher' else 'Класс: ' + (user_class or 'Не выбран')}*\n"
+            f"📢 *Telegram-канал бота:* {BOT_CHANNEL_URL}\n\n"
             "Выберите интересующий пункт ниже 👇"
         )
         await safe_reply(update, greeting, reply_markup=get_main_menu_keyboard(user_id))
@@ -2493,6 +2506,7 @@ B_FREE = "🚪 Свободные кабинеты"
 B_BELLS = "🔔 Звонки"
 B_CLASS = "🏫 Мой класс"
 B_PROFILE = "⚙️ Профиль"
+B_CHANNEL = "📢 Telegram-канал"
 B_ADMIN = "👑 Админ"
 B_T_TODAY = "📅 Мои уроки сегодня"
 B_T_TOMORROW = "📆 Мои уроки завтра"
@@ -2543,6 +2557,7 @@ ALIASES = {
     "звонки": B_BELLS, "звонок": B_BELLS, "расписание звонков": B_BELLS, "bells": B_BELLS, "bell": B_BELLS,
     "меню": B_MENU, "главное меню": B_MENU, "menu": B_MENU, "старт": B_MENU, "start": B_MENU,
     "профиль": B_PROFILE, "настройки": B_PROFILE, "profile": B_PROFILE, "settings": B_PROFILE,
+    "канал": B_CHANNEL, "телеграм канал": B_CHANNEL, "telegram": B_CHANNEL, "channel": B_CHANNEL,
     "админ": B_ADMIN, "админка": B_ADMIN, "admin": B_ADMIN,
     "отмена": B_CANCEL, "назад": B_BACK,
 }
@@ -2579,7 +2594,7 @@ def main_reply_kb(uid: int) -> ReplyKeyboardMarkup:
             [B_T_ROOMS, B_T_WHERE],
             [B_TEACHERS, B_ALLSUBST],
             [B_FREE, B_BELLS],
-            [B_PROFILE],
+            [B_PROFILE, B_CHANNEL],
         ]
     else:
         rows = [
@@ -2588,9 +2603,13 @@ def main_reply_kb(uid: int) -> ReplyKeyboardMarkup:
             [B_TEACHERS, B_ALLSUBST],
             [B_FREE, B_CLASS],
             [B_BELLS, B_PROFILE],
+            [B_CHANNEL],
         ]
     if admin_manager.is_admin(uid):
-        rows[-1].append(B_ADMIN)
+        if len(rows[-1]) < 2:
+            rows[-1].append(B_ADMIN)
+        else:
+            rows.append([B_ADMIN])
     return _rk(rows)
 
 
@@ -2662,6 +2681,7 @@ def main_menu_text(uid: int) -> str:
     return (
         "🏠 *Главное меню Tallinna Mustjõe Gümnaasium*\n\n"
         f"Текущая роль: *{who}*\n"
+        f"📢 *Telegram-канал бота:* {BOT_CHANNEL_URL}\n\n"
         "Выберите пункт на кнопках под полем ввода 👇"
     )
 
@@ -2865,6 +2885,22 @@ async def private_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if t == B_MENU:
         nav_set(uid, "main")
         await safe_reply(update, main_menu_text(uid))
+        return True
+
+    if t == B_CHANNEL:
+        nav_set(uid, "main")
+        chat = update.effective_chat
+        channel_markup = InlineKeyboardMarkup([
+            [InlineKeyboardButton("📢 Перейти в Telegram-канал", url=BOT_CHANNEL_URL)]
+        ])
+        channel_text = (
+            "📢 *Официальный Telegram-канал бота:*\n"
+            f"{BOT_CHANNEL_URL}"
+        )
+        if chat and hasattr(chat, "send_message"):
+            await chat.send_message(channel_text, parse_mode=ParseMode.MARKDOWN, reply_markup=channel_markup)
+        else:
+            await safe_reply(update, channel_text)
         return True
 
     if t == B_CANCEL:
@@ -3181,7 +3217,7 @@ async def private_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 ALL_BUTTON_LABELS = {
     B_MENU, B_BACK, B_CANCEL, B_TODAY, B_TOMORROW, B_WEEK, B_SUBST, B_ALLSUBST, B_TEACHERS, B_FREE, B_BELLS,
-    B_CLASS, B_PROFILE, B_ADMIN, B_T_TODAY, B_T_TOMORROW, B_T_WEEK, B_T_SUBST, B_T_ROOMS, B_T_WHERE,
+    B_CLASS, B_PROFILE, B_CHANNEL, B_ADMIN, B_T_TODAY, B_T_TOMORROW, B_T_WEEK, B_T_SUBST, B_T_ROOMS, B_T_WHERE,
     B_ROLE_STUDENT, B_ROLE_TEACHER, V_TODAY, V_TOMORROW, V_WEEK, V_SUBST, V_ROOMS, V_WHERE, V_OTHER,
     P_SUBGROUPS, P_CHANGE_CLASS, P_CHANGE_TEACHER, P_NOTIF_ON, P_NOTIF_OFF,
     A_STATS, A_REFRESH, A_BROADCAST, A_ADMINS, A_ADD, A_DEL, A_LIST, A_SEND,
